@@ -1,0 +1,144 @@
+# CPU power model
+
+How the simulator turns a node's CPU utilisation, frequency and cap into package power and job speed, for a modelled node (standalone mode, and Kubernetes mode outside emulate mode). Emulated nodes run the governor physics of [Governors](Governors) on top of the same power functions. Each value says where the code sets it and what source supports it; a value with no source says so, and is listed on [Audit](Audit).
+
+Code references name the symbol first, then its file (see [Home](Home) for which code). `modelresolve.go` is `simulator/cmd/simulator/modelresolve.go` and `nodephys.go` is `simulator/cmd/simulator/nodephys.go` throughout.
+
+## Where the numbers come from
+
+Five facts follow a fixed precedence: node class key, else environment variable, else the catalog entry the node matches, else a built-in constant (`applyCatalogModelDefaults`, `modelresolve.go`). The CPU defaults are set in `defaultBaseModelFromEnv` (`modelresolve.go`):
+
+| Parameter | Variable | Default | Source |
+|---|---|---|---|
+| Idle CPU power of the analytic model | `SIM_BASE_IDLE_W` | 80 W | assumed, no published source |
+| Peak CPU power of the analytic model | `SIM_P_MAX_W`, constant `defaultPMaxW` | sockets x catalog TDP, else 420 W | sockets x TDP assumes a package draws its TDP at full load; no source states that. 420 W is assumed |
+| Socket cap maximum | `SIM_CPU_SOCKET_CAP_MAX_W`, constant `defaultCPUSocketCapMaxW` | catalog TDP, else 400 W | TDP: vendor; 400 W assumed |
+| Utilisation exponent | `SIM_ALPHA_UTIL` | 1.15 | assumed |
+| Frequency exponent | `SIM_BETA_FREQ` | 1.35 | assumed |
+| Minimum and maximum frequency | `SIM_F_MIN_MHZ`, `SIM_F_MAX_MHZ` | 1200, 3200 MHz | assumed; not taken from any catalog CPU |
+| Lowest non-linear frequency (the knee) | `SIM_CPU_LOWEST_NONLINEAR_FREQ_MHZ` | 1800 MHz | the concept is the kernel's `lowest_nonlinear_perf` [LINUX-AMD-PSTATE]; the value is assumed |
+| Cap below which a cap is refused | `SIM_RAPL_CAP_MIN_W` | 0 W | no vendor publishes a minimum package power limit (see below) |
+| Highest accepted cap | `SIM_RAPL_CAP_MAX_W` | 5000 W | a sentinel, not a hardware value |
+| Default cap | `SIM_DEFAULT_CAP_W` | 5000 W | a sentinel: no cap binds |
+| Headroom above the cap | `SIM_RAPL_HEADROOM_W` | 5 W | assumed |
+| Frequency ramp time constant | `SIM_DVFS_RAMP_MS` | 500 ms, at least 50 ms (`stepNodeOnce`, `nodephys.go`) | assumed |
+| Cap settling time constant | `SIM_CPU_CAP_APPLY_TAU_MS` | 250 ms | assumed |
+| Telemetry averaging window | `SIM_CPU_TELEMETRY_WINDOW_MS` | 250 ms | assumed |
+| Ambient, thermal time constant, watts per degree | `SIM_CPU_AMBIENT_TEMP_C`, `SIM_CPU_THERMAL_TAU_MS`, `SIM_CPU_WATTS_PER_DELTA_C` | 24 °C, 4000 ms, 8 W/°C | assumed |
+| Sockets | `SIM_CPU_SOCKETS` | 2 | assumed for a node without `joulie.io/hw.cpu-sockets` |
+
+A node whose CPU has a `node2S` curve in the catalog runs that curve instead of the analytic model ([Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008)).
+
+## Measured curve model
+
+`MeasuredCurveCPUModel.Power` (`simulator/pkg/phys/model.go`) reads the SPECpower curve of the node:
+
+```text
+P = curve(100 x util x S(f, class))
+```
+
+where `curve` interpolates the 11 points of the curve **linearly** between neighbours (`interpolateCurve`, `simulator/pkg/phys/model.go`) and `S` is the throughput multiplier below. Lower frequency therefore lowers power by moving the operating point down the curve: a CPU at 0.7 of its speed doing the same utilisation draws what the curve gives at 0.7 of that load. SPECpower reports power at target throughput levels, so reading the curve at delivered throughput is the closest use of it; SPEC does not publish curves at reduced frequency, so how power falls with frequency on these nodes is an assumption of the model.
+
+Two details of the code:
+
+- Between its load points a curve is interpolated linearly (`interpolateCurve`, `simulator/pkg/phys/model.go`), so it stays monotonic.
+- `MeasuredCurveCPUModel.Power` computes the curve at `util x activity` (`cpuActivityFactor`, `simulator/pkg/phys/model.go`) but uses that value only to return 0 for a zero curve; the power returned does not depend on the activity factor. On a curve node, memory and IO intensity change power only through `S`.
+
+## Analytic model
+
+A CPU without a curve runs `AnalyticCPUModel.Power` (`simulator/pkg/phys/cpu.go`):
+
+```text
+P = idle + (max - idle) x (util x a)^alphaUtil x f^betaFreq
+a = clamp(1 - 0.30 x memoryIntensity - 0.45 x ioIntensity, 0.35, 1)
+```
+
+with `a` from `analyticActivity` (`simulator/pkg/phys/cpu.go`), multiplied by `1 - 0.35 x thermalThrottle` when thermal throttling is on (`AnalyticCPUModel.Power`, `simulator/pkg/phys/cpu.go`). The coefficients 0.30, 0.45, 0.35 and the clamp at 0.35 are assumed. The shape, a power law in utilisation and in frequency, has no cited source in the code; `hwcalib fit` fits `maxPkgW`, `alphaUtil` and `betaFreq` of an emulated profile from a sweep of a real node (website page "Calibration"), which is the way to replace the defaults.
+
+Power never depends on whether Joulie manages the node: an earlier cut of idle power on nodes with a throttle target was removed as an artifact (`simulator/CHANGES.md`, row "Artifact removals").
+
+## Throughput multiplier and the knee
+
+Both models use one throughput multiplier `S(f, class)` (`MeasuredCurveCPUModel.ThroughputMultiplier`, `simulator/pkg/phys/model.go`), with `f` the frequency scale in [0, 1]:
+
+```text
+compute = f
+memory  = 1 - 0.12 (1 - f)                                         for f >= knee
+        = 1 - 0.12 (1 - knee) - 0.45 (knee - f) / max(0.1, knee)    below it
+io      = 1 - 0.05 (1 - f)
+S = w_c x compute + w_m x memory + w_i x io, times (1 - thermalThrottle)
+```
+
+The class weights (`cpuBoundnessWeights`, `simulator/pkg/phys/model.go`) start from:
+
+| Class | compute | memory | io |
+|---|---|---|---|
+| `cpu.compute_bound` | 0.75 | 0.20 | 0.05 |
+| `cpu.memory_bound` | 0.20 | 0.75 | 0.05 |
+| `cpu.io_bound` | 0.10 | 0.10 | 0.80 |
+| `cpu.mixed` and anything else | 0.45 | 0.35 | 0.20 |
+
+and are blended 0.55 to 0.45 with the job's memory and IO intensity, then normalised. The knee is `lowest nonlinear frequency / maximum frequency` (`cpuKneeFromModel`, `nodephys.go`), 1800 / 3200 = 0.5625 with the defaults, 0.7 when either is unset.
+
+The kernel defines the lowest non-linear performance level as "the lowest performance level at which nonlinear power savings are achieved" [LINUX-AMD-PSTATE]; using it as the point below which memory-bound work starts to slow is a modelling choice. Every coefficient above (0.12, 0.45, 0.05, the weights, the 0.55 blend, the 0.7 fallback) is assumed: no measurement in the repository or in a cited paper gives them.
+
+## Cap enforcement
+
+Each physics substep (`stepNodeOnce`, `nodephys.go`) runs, in order:
+
+1. **Frequency ramp** toward `1 - throttlePct/100`, a first-order lag with time constant `SIM_DVFS_RAMP_MS`, never below the minimum scale `fMin / fMax` (1200 / 3200 = 0.375 by default, 0.35 if either is unset; `stepNodeOnce`, `nodephys.go`; `minFreqScale`, `nodephys.go`).
+2. **Cap lag**: the applied cap moves toward the requested cap with time constant `SIM_CPU_CAP_APPLY_TAU_MS` (`stepNodeOnce`, `nodephys.go`). The node cap is spread evenly over the sockets, each at most the socket cap maximum (`stepNodeOnce`, `nodephys.go`).
+3. **Cap solve** (`cpuPower`, `nodephys.go`): if the natural power at the current frequency exceeds the cap, the frequency is lowered to the scale that meets it, in closed form on the analytic model (`solveFreqScaleForCap`, `simulator/pkg/phys/cpu.go`), by 22 bisection steps on a curve (`SolveFreqScaleForCap`, `simulator/pkg/phys/cpu.go`). The node is marked cap-saturated when even the minimum scale draws more than the cap.
+4. The reported power is `min(P, max(cap + headroom, P at the minimum scale))`: a cap below what the CPU draws at its lowest frequency cannot pull it lower, so a saturated node reports and books what it draws there (`cpuPower`, `nodephys.go`).
+
+Every lag is one clamped Euler step per substep, `x + (target - x) x min(1, h / tau)` (`FirstOrderToward`, `simulator/pkg/phys/cpu.go`), with substeps of at most 100 ms in Kubernetes mode (`physMaxSubstep`, `nodephys.go`). The power is floored at 20 W before the cap solve (`cpuPower`, `nodephys.go`); the 20 W is assumed.
+
+The Linux powercap documentation describes RAPL as allowing "one or multiple constraints like short term, long term and peak power, with different time windows", each power limit being "applicable for the time window specified by" `constraint_X_time_window_us` [LINUX-POWERCAP]. The model's single time constant stands for that window and for the firmware loop behind it; the 250 ms is not a RAPL time window from any datasheet, and meeting the limit by lowering frequency is the model's assumption, not a statement of that document.
+
+### Register fields of the emulated RAPL limits
+
+An emulated node keeps a limit in a register field of the width Linux uses, so a value past the field wraps as on hardware. The widths come from the Linux driver, `drivers/powercap/intel_rapl_common.c` at v6.12 [LINUX-RAPL-SRC]:
+
+| Limit | Kernel mask | Bits |
+|---|---|---|
+| PL1, PL2 (package MSR) | `POWER_LIMIT1_MASK`, `POWER_LIMIT2_MASK` = `0x7FFF`  | 15 |
+| PL4 | `POWER_LIMIT4_MASK` = `0x1FFF` | 13 |
+| Psys PL1, PL2 | `PSYS_POWER_LIMIT1_MASK`, `PSYS_POWER_LIMIT2_MASK` = `0x1FFFF`  | 17 |
+| TPMI | `TPMI_POWER_LIMIT_MASK` = `0x3FFFF` | 18 |
+
+## The cap range and the 0.55 x TDP floor
+
+A percent CPU cap is turned into watts against a per-socket range: the catalog TDP at the top and `SocketCapMinFractionOfTDP x TDP` at the bottom, with `SocketCapMinFractionOfTDP = 0.55` (`SocketCapMinFractionOfTDP` and `SocketCapRangeW`, `pkg/hwinv/catalog.go`). The agent uses it on a node it caps over HTTP without RAPL files; the controller manager's twin takes the same range for its capped budget when the node reports none (`MinWattsPerSocket` and `MaxWattsPerSocket`, set in `enrichHardwareFromCatalog`, `cmd/controller-manager/twinstate.go`); the simulator takes only its top as the socket cap maximum in Kubernetes mode (no minimum is modelled, see `cpuCapFloorW`), and in standalone mode resolves an eco cap against the full range only on a CPU-only node with no hardware profile whose CPU the catalog knows (`CapForPctW`, `simulator/cmd/simulator/standalone.go`: a GPU node's CPU is not capped, a profile node with a writable PL1 gets the percentage of its RAPL maximum, and any other CPU-only node runs at a frequency scale); and the controller manager clamps an absolute cap to the same bounds with its own copy of the constant (`computeAbsoluteCPUCap`, `cmd/controller-manager/main.go`, `minW := maxW * 0.55`).
+
+**The 0.55 has no published source.** It is assumed in `SocketCapMinFractionOfTDP` (`pkg/hwinv/catalog.go`). What the sources say:
+
+- AMD publishes a default TDP and a cTDP range per part ([Hardware catalog](Hardware-Catalog#cpus)). The cTDP range is a configurable thermal design point, not a minimum power limit.
+- AMD's HPC tuning guide for EPYC 9004, publication 58002 revision 1.7, section 4.1.3 "PPL (Package Power Limit)", page 21: "Every CPU has a maximum PPL limit. Ensure PPL=TDP. You can set PPL lower than the TDP minimum." [AMD-58002]. It gives no lower bound.
+- Intel's ARK pages give a TDP and no minimum package power limit for the Xeon Gold 6530 and Platinum 8260 [INTEL-6530] [INTEL-8260].
+
+So the low end of the cTDP range would be the wrong floor (it was, until the change "No cap below the hardware's" in `simulator/CHANGES.md`), and no vendor figure replaces it. 0.55 x TDP is a bound chosen so that percent caps stay in a range the model can reach; a real node reports its own range in its RAPL files (`constraint_N_max_power_uw`), and the agent prefers that range.
+
+Worked example, 2x AMD EPYC 9654 (TDP 360 W): the range is 2 x 198 = 396 W to 720 W; a 60 % cap is 432 W and a 95 % cap 684 W. The SPECpower curve of this node peaks at 817 W [SPEC-01203], above the 720 W top of the range: a 100 % cap binds near full load.
+
+For a CPU missing from the catalog, the twin sets the per-socket maximum to 5 W per core (`enrichHardwareFromCatalog`), an assumed figure whose comment says 10 W ([Audit](Audit)).
+
+A cap below `SIM_RAPL_CAP_MIN_W` (`cpuCapFloorW`, `nodephys.go`), 0 by default since no vendor publishes a minimum, is refused with an error; a cap the CPU cannot reach holds it at its lowest-frequency power.
+
+## Intel and AMD frequency control
+
+The model uses a continuous frequency scale. The drivers it stands for:
+
+- `amd-pstate` uses ACPI CPPC, "finer grain frequency management" than legacy P-states, and exposes highest, nominal, lowest non-linear and lowest performance levels; in active mode the firmware picks the frequency from an EPP hint [LINUX-AMD-PSTATE].
+- `intel_pstate` without HWP runs its powersave algorithm from a utilisation callback invoked "not more often than every 10 ms"; with HWP the processor selects P-states itself, steered by EPP [LINUX-INTEL-PSTATE].
+
+Neither publishes a frequency table the simulator could quantise to, so the modelled node uses a continuous scale (an assumption); emulated nodes model the drivers and their governors ([Governors](Governors)).
+
+## Telemetry and temperature
+
+The exported CPU power is a first-order average of the instantaneous power with time constant `SIM_CPU_TELEMETRY_WINDOW_MS` (`stepNodeOnce`, `nodephys.go`); energy is the integral of the instantaneous power, not of the average (`stepNode`, `nodephys.go`).
+
+Temperature heads for `ambient + P / wattsPerDeltaC` with time constant `SIM_CPU_THERMAL_TAU_MS` (`stepNodeOnce`, `nodephys.go`; `thermalTarget`, `nodephys.go`). Throttling is off by default: both thresholds are 0. With the defaults, a 2x EPYC 9654 node at full load on its curve (817 W) heads for 24 + 817 / 8 = 126 °C, which is why the former default thresholds made the node cycle between throttled and recovered (`simulator/CHANGES.md`, row "Thermal throttling is opt-in"). The thermal constants are not calibrated against any platform.
+
+## What changed and by how much
+
+`simulator/CHANGES.md` lists every change since v0.2.3 that moved the energy of a modelled node, with its effect on a reference scenario and on the debug runs of experiments 01 to 03. The CPU rows: "A curve node throttles under its cap", "Catalog corrections" (the 9655 curve, A -1.3 % on the reference scenario), "The experiments read the embedded catalog" (A +108 % in experiment 01's debug run), "Artifact removals", "Catalog facts reach the model", "The analytic cap solver counts memory traffic", "Pool agents cap legacy CPU-only nodes in watts" and "No cap below the hardware's".

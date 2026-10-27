@@ -1,0 +1,80 @@
+# Sources
+
+Every source cited on this wiki, by the key the pages use. [Home](Home) says which code the references on the other pages describe. "Read" gives the date the source was read for this wiki and what was read; a source that could not be read directly says so. Preprints are marked: they are not peer reviewed.
+
+## Vendor specifications: CPUs
+
+| Key | Source | Read |
+|---|---|---|
+| AMD-9004-DS | AMD, "AMD EPYC 9004 Series Processors" data sheet, LE-84301-00, 11/22. Copy hosted by Microway: <https://microway.com/wp-content/uploads/2024/04/AMD-EPYC-9004-Series-Processors-Data-Sheet.pdf> | 2026-10-27, page 2 table: cores, threads, base, boost, all-core boost, default TDP |
+| AMD-9654 | AMD EPYC 9654 product page, <https://www.amd.com/en/products/processors/server/epyc/4th-generation-9004-and-8004-series/amd-epyc-9654.html> | 2026-10-27, read with curl over HTTP/1.1 (WebFetch timed out): 96 cores, default TDP 360 W, cTDP 320 to 400 W |
+| AMD-9534 | AMD EPYC 9534 product page, <https://www.amd.com/en/products/processors/server/epyc/4th-generation-9004-and-8004-series/amd-epyc-9534.html> | 2026-10-27, as for AMD-9654: 64 cores, 2.45 GHz base, default TDP 280 W, cTDP 240 to 300 W |
+| AMD-9655 | AMD EPYC 9655 product page, <https://www.amd.com/en/products/processors/server/epyc/9005-series/amd-epyc-9655.html> | 2026-10-27, as for AMD-9654: 96 cores, 2.6 / 4.5 GHz, default TDP 400 W, cTDP 320 to 400 W |
+| AMD-9965 | AMD EPYC 9965 product page, <https://www.amd.com/en/products/processors/server/epyc/9005-series/amd-epyc-9965.html> | 2026-10-27, as for AMD-9654: 192 cores, 2.25 / 3.7 GHz, default TDP 500 W, cTDP 450 to 500 W |
+| AMD-9375F | AMD EPYC 9375F product page, <https://www.amd.com/en/products/processors/server/epyc/9005-series/amd-epyc-9375f.html> | 2026-10-27, as for AMD-9654: 32 cores, 3.8 / 4.8 GHz, default TDP 320 W, cTDP 320 to 400 W |
+| AMD-58002 | AMD, "High Performance Computing (HPC) Tuning Guide for AMD EPYC 9004 Series Processors", publication 58002, revision 1.7, <https://www.amd.com/content/dam/amd/en/documents/epyc-technical-docs/tuning-guides/58002_amd-epyc-9004-tg-hpc.pdf> (also <https://docs.amd.com/api/khub/documents/NgOfoW49HKdzztTeLBbekA/content>) | 2026-10-27, from the docs.amd.com copy (the amd.com URL timed out): section 4.1, page 21 |
+| INTEL-6530 | Intel Xeon Gold 6530, ARK SKU 237249, <https://www.intel.com/content/www/us/en/products/sku/237249/intel-xeon-gold-6530-processor-160m-cache-2-10-ghz/specifications.html> | 2026-10-27 |
+| INTEL-8260 | Intel Xeon Platinum 8260, ARK SKU 192474, <https://www.intel.com/content/www/us/en/products/sku/192474/intel-xeon-platinum-8260-processor-35-75m-cache-2-40-ghz/specifications.html> | 2026-10-27 |
+
+## SPEC results
+
+| Key | Source | Read |
+|---|---|---|
+| SPEC-01203 | SPECpower_ssj2008 result 01203, ASUSTeK RS720A-E12-RS12, 2x AMD EPYC 9654, <https://www.spec.org/power_ssj2008/results/res2022q4/power_ssj2008-20221204-01203.txt> | 2026-10-27, full disclosure |
+| SPEC-01457 | SPECpower_ssj2008 result 01457, Lenovo ThinkSystem SR645 V3, 2x AMD EPYC 9655, <https://www.spec.org/power_ssj2008/results/res2024q4/power_ssj2008-20240923-01457.txt> | 2026-10-27, full disclosure |
+| SPEC-01522 | SPECpower_ssj2008 result 01522, ASUSTeK RS720A-E13-RS8U, 2x AMD EPYC 9965, <https://www.spec.org/power_ssj2008/results/res2025q2/power_ssj2008-20250407-01522.txt> | 2026-10-27, full disclosure |
+
+The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) gives each result's overall ssj_ops/watt next to the figures taken from it, as the website's hardware page says SPEC requires; SPEC's fair use rules themselves were not read for this wiki.
+
+## Vendor specifications: GPUs
+
+| Key | Source | Read |
+|---|---|---|
+| NV-H100NVL-PB | NVIDIA H100 NVL GPU product brief, PB-11773-001_v01, March 2024, <https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/h100/PB-11773-001_v01.pdf> | 2026-10-27, Table 1 |
+| NV-H100PCIE-PB | NVIDIA H100 PCIe GPU product brief, PB-11133-001 (the file at this URL is v02, November 2022), <https://www.nvidia.com/content/dam/en-zz/Solutions/gtcs22/data-center/h100/PB-11133-001_v01.pdf> | 2026-10-27, Table 1 |
+| NV-H100 | NVIDIA H100 product page, <https://www.nvidia.com/en-us/data-center/h100/> | 2026-10-27: SXM "Up to 700W (configurable)", NVL "350-400W (configurable)" |
+| NV-L40S-PB | NVIDIA L40S GPU Accelerator product brief, PB-11470-001_v02, August 2023, copy hosted by PNY, <https://www.pny.com/File%20Library/Company/Support/product-briefs/data-center-gpus/NVIDIA-L40S-Product-Brief.pdf> | 2026-10-27, Table 1 |
+| MLPERF-V40 | MLCommons, MLPerf Inference v4.0 results, NVIDIA closed submission, `closed/NVIDIA/configs/resnet50/Offline/__init__.py`, lines 84-87, <https://github.com/mlcommons/inference_results_v4.0/blob/343c3d2cb03f2ae02b1023a44e4a45ba4b8422ef/closed/NVIDIA/configs/resnet50/Offline/__init__.py> | 2026-10-27 |
+| AMD-MI300X-DS | AMD Instinct MI300X data sheet, <https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf> | 2026-10-27, read with curl over HTTP/1.1 (WebFetch timed out): maximum TBP 750 W, 192 GB HBM3 |
+| AMD-W7900 | AMD Radeon PRO W7900 product page, <https://www.amd.com/en/products/graphics/workstations/radeon-pro/w7900.html>, and driver page, <https://www.amd.com/en/support/downloads/drivers.html/graphics/radeon-pro/radeon-pro-w7000-series/amd-radeon-pro-w7900.html> | 2026-10-27, product page read with curl over HTTP/1.1 (WebFetch timed out): total board power 295 W, 48 GB GDDR6 |
+| INTEL-FLEX170 | Intel Data Center GPU Flex 170, ARK SKU 230019, <https://www.intel.com/content/www/us/en/products/sku/230019/intel-data-center-gpu-flex-170/specifications.html> | 2026-10-27 |
+| INTEL-MAX1100 | Intel Data Center GPU Max 1100, ARK SKU 232876, <https://www.intel.com/content/www/us/en/products/sku/232876/intel-data-center-gpu-max-1100/specifications.html> | 2026-10-27 |
+| INTEL-MAX1550 | Intel Data Center GPU Max 1550, ARK SKU 232873, <https://www.intel.com/content/www/us/en/products/sku/232873/intel-data-center-gpu-max-1550/specifications.html> | 2026-10-27 |
+
+## Interfaces and kernel
+
+| Key | Source | Read |
+|---|---|---|
+| NVML | NVIDIA NVML API reference, Device Queries, `nvmlDeviceGetPowerUsage`, <https://docs.nvidia.com/deploy/nvml-api/api/group__nvmlDeviceQueries.html> | 2026-10-27; the page is too long to read whole, the one-second averaging on Ampere and newer except GA100 was read in NVIDIA's reproduction of the same text in the cuda-python NVML bindings documentation |
+| NV-SMI | NVIDIA, nvidia-smi documentation, <https://docs.nvidia.com/deploy/nvidia-smi/index.html> | 2026-10-27: `-pl`, `-lgc`, `-rgc`, `-lmc`, `-rmc`, `-ac` |
+| LINUX-CPUFREQ | Linux kernel documentation, "CPU Performance Scaling", <https://docs.kernel.org/admin-guide/pm/cpufreq.html> | 2026-10-27 |
+| LINUX-INTEL-PSTATE | Linux kernel documentation, "intel_pstate CPU Performance Scaling Driver", <https://docs.kernel.org/admin-guide/pm/intel_pstate.html> | 2026-10-27 |
+| LINUX-AMD-PSTATE | Linux kernel documentation, "amd-pstate CPU Performance Scaling Driver", <https://docs.kernel.org/admin-guide/pm/amd-pstate.html> | 2026-10-27 |
+| LINUX-POWERCAP | Linux kernel documentation, "Power Capping Framework", <https://docs.kernel.org/power/powercap/powercap.html> | 2026-10-27 |
+| LINUX-AMDGPU | Linux kernel documentation, amdgpu "GPU Power/Thermal Controls and Monitoring", <https://docs.kernel.org/gpu/amdgpu/thermal.html> | 2026-10-27 |
+| LINUX-SRC | Linux v6.12 source: `drivers/cpufreq/cpufreq_ondemand.c`, `drivers/cpufreq/cpufreq_conservative.c`, `include/linux/sched/cpufreq.h`, <https://github.com/torvalds/linux/tree/v6.12> | 2026-10-27, the lines cited on [Governors](Governors) |
+| LINUX-RAPL-SRC | Linux v6.12 `drivers/powercap/intel_rapl_common.c`, <https://github.com/torvalds/linux/blob/v6.12/drivers/powercap/intel_rapl_common.c> | 2026-10-27, lines 33-95 |
+
+## Papers
+
+| Key | Source | Read |
+|---|---|---|
+| PHILLY-ATC19 | Myeongjae Jeon, Shivaram Venkataraman, Amar Phanishayee, Junjie Qian, Wencong Xiao, Fan Yang. "Analysis of Large-Scale Multi-Tenant GPU Clusters for DNN Training Workloads", USENIX ATC 2019, <https://www.usenix.org/system/files/atc19-jeon.pdf> | 2026-10-27, Table 3 |
+| HELIOS-SC21 | Qinghao Hu, Peng Sun, Shengen Yan, Yonggang Wen, Tianwei Zhang. "Characterization and Prediction of Deep Learning Workloads in Large-Scale GPU Datacenters", SC 2021, author copy <https://tianweiz07.github.io/Papers/21-sc.pdf> | 2026-10-27: median GPU job time, daily submission pattern |
+| PATEL-2024 | Pratyush Patel, Esha Choukse, Chaojie Zhang, Íñigo Goiri, Brijesh Warrier, Nithish Mahalingam, Ricardo Bianchini. "Characterizing Power Management Opportunities for LLMs in the Cloud", ASPLOS 2024, <https://www.microsoft.com/en-us/research/wp-content/uploads/2024/03/GPU_Power_ASPLOS_24.pdf> | 2026-10-27, to check a claim of the code ([Audit](Audit) item 5) |
+| KARIMI-2024 | Ahmad Maroof Karimi, Matthias Maiterth, Woong Shin, Naw Safrin Sattar, Hao Lu, Feiyi Wang. "Exploring the Frontiers of Energy Efficiency using Power Management at System Scale", arXiv 2408.01552, 2024, **preprint**, <https://arxiv.org/abs/2408.01552> | 2026-10-27, Table III(a) |
+| MAYR-2026 | Martin Mayr, Sebastian Wind, Lukas Schröder, Mohammadmoein Moradi, Georg Hager, Harald Köstler, Gerhard Wellein. "AI Application Benchmarking: Power-Aware Performance Analysis for Vision and Language Models", arXiv 2603.16164, 2026, **preprint**, <https://arxiv.org/abs/2603.16164> | 2026-10-27, sections 3.3 and 6 |
+| JIANG-2026 | Yiwei Jiang, Sangeeta Chowdhary, Nathaniel Morris, Rutwik Jain, Srilatha Manne, Sam Bayliss (AMD Research). "Power Aware Dynamic Reallocation For Inference", arXiv 2601.12241, 2026, **preprint**, <https://arxiv.org/abs/2601.12241> | 2026-10-27, section 2.2 |
+
+## Facility
+
+| Key | Source | Read |
+|---|---|---|
+| TGG-WP49 | The Green Grid, "PUE: A Comprehensive Examination of the Metric", White Paper #49, 2012. Copy hosted by LBNL: <https://datacenters.lbl.gov/sites/default/files/WP49-PUE%20A%20Comprehensive%20Examination%20of%20the%20Metric_v6.pdf> | 2026-10-27, Figure 1 |
+| LBL-BUILDINGS | Lawrence Berkeley National Laboratory, Modelica Buildings Library v12.1.0, `Buildings.Applications.DataCenters.DXCooled.Examples`, <https://simulationresearch.lbl.gov/modelica/releases/v12.1.0/help/Buildings_Applications_DataCenters_DXCooled_Examples.html> | 2026-10-27 |
+| 80PLUS-PROGRAM | CLEAResult, 80 PLUS program details, <https://www.clearesult.com/80plus/program-details> | 2026-10-27 |
+| 80PLUS-RATINGS | CLEAResult, "What do the different PSU (power supply units) ratings mean?", <https://www.clearesult.com/80plus/80plus-psu-ratings-explained> | 2026-10-27, the requirement grids |
+
+## Sources the website cites that this wiki did not check
+
+The website's hardware page also lists the Zeus paper (NSDI 2023), "GROMACS Unplugged" (arXiv 2510.06902), "Part-time Power Measurements on GPUs" (arXiv 2502.16242), the Roofline paper (CACM 2009), Ostapenco et al. on RAPL capping (ICA3PP 2024) and Zhao et al., "Sustainable Supercomputing for AI: GPU Power Capping at HPC Scale" (arXiv 2402.18593). No number on this wiki rests on them; they were not read for it.

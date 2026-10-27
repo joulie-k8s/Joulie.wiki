@@ -1,0 +1,129 @@
+# GPU power model
+
+How the simulator turns a GPU's utilisation, workload class and power cap into board power and job speed (the capped board model), the parameters each GPU family runs with and where they come from, and the clock model that emulated nodes add.
+
+Code references name the symbol first, then its file (see [Home](Home) for which code). `modelresolve.go` and `nodephys.go` are under `simulator/cmd/simulator/`, `model.go` and `gpuclock.go` under `simulator/pkg/phys/`, and the profiles under `simulator/pkg/hwemu/profiles/`.
+
+## Defaults
+
+Set in `defaultBaseModelFromEnv` (`modelresolve.go`), with the catalog filling the board range when no class key or variable sets it (`applyCatalogModelDefaults`, `modelresolve.go`; [Hardware catalog](Hardware-Catalog#gpus)):
+
+| Parameter | Variable or class key | Default | Source |
+|---|---|---|---|
+| Maximum per board | `SIM_GPU_MAX_WATTS_PER_GPU`, `gpu.maxWattsPerGpu`; constant `defaultGPUMaxWattsPerGPU` | catalog `maxBoardPowerW`, else 300 W | catalog: vendor figures; 300 W assumed |
+| Minimum cap per board | `SIM_GPU_MIN_CAP_WATTS_PER_GPU`, `gpu.minCapWattsPerGpu`; constant `defaultGPUMinCapWattsPerGPU` | catalog `minBoardPowerW`, else half the maximum, else 80 W | see [Hardware catalog](Hardware-Catalog#gpus); half the maximum and 80 W are assumed |
+| Idle power per board | `SIM_GPU_IDLE_WATTS_PER_GPU`, `gpu.idleWattsPerGpu` | 30 W | assumed |
+| Compute exponent | `SIM_GPU_COMPUTE_GAMMA` | 1.0 | assumed |
+| Memory epsilon | `SIM_GPU_MEMORY_EPSILON` | 0.2 | assumed |
+| Memory exponent | `SIM_GPU_MEMORY_GAMMA` | 1.2; the model's own fallback is 1.1 (`CappedBoardGPUModel.ThroughputMultiplier`, `model.go`) | assumed |
+| Cap settling time constant | `SIM_GPU_CAP_APPLY_TAU_MS` | 150 ms; 350 ms for an MI300X when unset (`stepNodeOnce`, `nodephys.go`) | see [Cap settling](#cap-settling) |
+| Telemetry averaging window | `SIM_GPU_TELEMETRY_WINDOW_MS` | 1000 ms | NVML, see [Telemetry](#telemetry) |
+| Ambient, thermal time constant, watts per degree | `SIM_GPU_AMBIENT_TEMP_C`, `SIM_GPU_THERMAL_TAU_MS`, `SIM_GPU_WATTS_PER_DELTA_C` | 24 °C, 2500 ms, 12 W/°C | assumed |
+
+## The capped board model
+
+`CappedBoardGPUModel` (`model.go`). With `dyn = maxW - idleW` and `u` the device utilisation, `naturalPower` (`model.go`) and `Power` (`model.go`) give:
+
+```text
+P_compute(u) = idle + dyn x u^1.02
+P_memory(u)  = idle + dyn x (0.35 sqrt(u) + 0.30 u)
+P_natural    = w_c x P_compute + w_m x P_memory
+P            = max(idle, min(P_natural, cap))
+```
+
+The class weights (`gpuBoundnessWeights`, `model.go`) start at 0.80 / 0.20 for `gpu.compute_bound`, 0.20 / 0.80 for `gpu.memory_bound` and `gpu.bandwidth_bound`, 0.50 / 0.50 otherwise; the compute weight gains `0.10 x cpuFeedIntensity`, then both are blended 0.60 / 0.40 with the job's memory intensity and normalised. At full load and zero memory intensity a compute-bound board draws `idle + 0.958 x dyn` (weights 0.88 and 0.12, the memory curve reaching 0.65).
+
+A power limit caps the active draw, and the board never draws less than its idle power (`CappedBoardGPUModel.Power`, `model.go`); an earlier deep idle state of capped boards was removed as an artifact (`simulator/CHANGES.md`, "Artifact removals").
+
+Throughput under a cap (`CappedBoardGPUModel.ThroughputMultiplier`, `model.go`):
+
+```text
+ratio   = cap / P_natural            (1 when the cap is above P_natural)
+compute = ratio^computeGamma
+memory  = 1 - memoryEpsilon x (1 - ratio)^memoryGamma
+S       = (w_c x compute + w_m x memory) x (1 - thermalThrottle)
+```
+
+So a cap above what the work draws costs nothing, and memory-bound work loses less than compute-bound work at the same cap. That qualitative behaviour matches published clock sweeps: on an AMD MI250X of Frontier, a compute-oriented benchmark ran 112.8 % of its baseline time at 1500 MHz and 231.0 % at 700 MHz, while a memory-bandwidth benchmark stayed between 98.9 % and 99.7 % (Karimi et al., Table III(a)) [KARIMI-2024]. That table is a frequency cap, not a power cap, and no source in the repository fits the exponents of this model to it; every number in the formulas above (1.02, 0.35, 0.30, 0.80, 0.10, 0.60) is assumed.
+
+The node's GPU utilisation is spread over its boards, not averaged: `ceil(u_avg x n)` boards run at the utilisation that gives the average and the rest idle (`gpuDevicePowers`, `nodephys.go`). Every board of a node gets the same cap.
+
+## Per-family parameters
+
+`_GPU_PHYSICS` and `_GPU_PHYSICS_DEFAULTS` in `scripts/generate_heterogeneous_assets.py` hold these values per GPU product, and `make_class_rows` writes them into the node classes of the heterogeneous benchmark (experiment 02, from `experiments/02-heterogeneous-benchmark/configs/cluster-nodes.yaml`); `experiments/kwok-cluster/manifests/10-node-classes.yaml` holds the H100 NVL row alone.
+
+| Product | `idleWattsPerGpu` | `computeGamma` | `memoryEpsilon` | `memoryGamma` |
+|---|---|---|---|---|
+| NVIDIA H100 NVL | 60 | 1.50 | 0.15 | 0.90 |
+| NVIDIA H100 80GB HBM3 (SXM) | 100 | 1.40 | 0.15 | 0.90 |
+| NVIDIA L40S | 35 | 1.20 | 0.25 | 1.10 |
+| AMD Instinct MI300X | 120 | 0.85 | 0.10 | 0.85 |
+| AMD Radeon PRO W7900 | 25 | 1.10 | 0.30 | 1.20 |
+| any other product | 30 | 1.0 | 0.20 | 1.10 |
+
+These values are assumptions, and the comment above `_GPU_PHYSICS` (`scripts/generate_heterogeneous_assets.py`) says so. Until the next release, that comment on `main` names sources for them; checked against those sources on 2026-10-27:
+
+| Claim in the comment on `main` | What the source says |
+|---|---|
+| H100 NVL: "~450-480W board idle / 8 GPUs", "board TBP 400W max, ~480W strap" | The NVL product brief PB-11773-001_v01 gives 400 W maximum with the 16-pin cable strapped for 450 W or 600 W, and 310 W maximum strapped for 300 W; it has no 480 W strap and no idle figure [NV-H100NVL-PB]. **No source for 60 W.** |
+| H100 SXM: "~800W board idle / 8 GPUs ≈ 100W/GPU (MLCommons MLPerf Training v4.1 power submissions)" | Not found. **No source for 100 W.** |
+| L40S: "NVIDIA specifies 30W idle board power, ~35W with GDDR6 retention" | The L40S product brief PB-11470-001_v02 gives 350 W default and maximum and "TBD W minimum", and no idle figure [NV-L40S-PB]. **No source for 35 W.** |
+| MI300X: "AMD datasheet shows 700-750W TBP"; "~120W/GPU idle floor" | The data sheet gives a 750 W maximum TBP [AMD-MI300X-DS]; no idle figure. **No source for 120 W.** |
+| W7900: "RDNA3 power floor ~25W/GPU (AMD Radeon PRO W7900 spec)" | AMD publishes the 295 W TBP [AMD-W7900]; no idle figure. **No source for 25 W.** |
+| "Characterizing Power Management Opportunities on DGX H100 (NeurIPS'23 Systems Workshop): H100 compute throughput drops ~30% at 80% power cap → gamma ≈ 1.4-1.5" | A paper of a similar title exists: Patel et al., "Characterizing Power Management Opportunities for LLMs in the Cloud", ASPLOS 2024 [PATEL-2024]. It measures DGX A100 servers and mentions H100 only as future hardware; the "~30% at 80%" figure was not found in it. **No source for 1.40 and 1.50.** |
+| "AMD MI300X architecture whitepaper: CDNA3 sustains ~90% compute at 85% power cap → gamma ≈ 0.85" | Not found (the CDNA 3 white paper could not be read for this check). **No source for 0.85.** |
+| "GDDR6 (L40S, W7900) is more sensitive than HBM3 to clock throttling → higher memoryEpsilon" | No source given or found. **No source for any `memoryEpsilon` or `memoryGamma`.** |
+
+What measurements exist in the repository: the emulated profiles record idle readings of real nodes, taken read-only in 2026-10, as their `physics.gpu.idleW`:
+
+| Profile (key) | Measured idle per board | Legacy class value above |
+|---|---|---|
+| H100 NVL (`physics.gpu.idleW`, `nvidia-h100-nvl-8gpu.yaml`) | 58.6 W | 60 W |
+| H100 SXM (`physics.gpu.idleW`, `nvidia-h100-sxm-4gpu.yaml`) | 69.6 W | 100 W |
+| L40S (`physics.gpu.idleW`, `nvidia-l40s-4gpu.yaml`) | 36.3 W | 35 W |
+| Radeon PRO W7900 (`physics.gpu.idleW`, `amd-radeon-pro-w7900-4gpu.yaml`) | 10.8 W | 25 W |
+
+These are site measurements, not published sources. A public `nvidia-smi` output in a GitHub issue shows four idle L40S at P8 drawing 31 W each (`sources.cryodrgn477`, `nvidia-l40s-4gpu.yaml`). The emulated profiles run every family with `computeGamma` 1.0 and mark it "assumed" (for example `physics.gpu.computeGamma`, `nvidia-h100-nvl-8gpu.yaml`).
+
+## Cap settling
+
+A requested cap reaches the board through a first-order lag, one clamped Euler step per substep (`stepNodeOnce`, `nodephys.go`). The default time constant is 150 ms; an MI300X gets 350 ms when nothing sets it.
+
+- For the MI300X, an AMD study on an 8-GPU MI300X node reports that after a 47 % cap reduction "the power manager does not cap the power immediately, but requires some time to reach the new power limit", and its controller uses "a conservative value in the hundreds of milliseconds" (Jiang et al., arXiv 2601.12241, section 2.2) [JIANG-2026]. The 350 ms is a value in that range, not a measured figure.
+- No source gives the 150 ms of the other families; it is assumed.
+
+## Telemetry
+
+The exported GPU power is a first-order average with time constant `SIM_GPU_TELEMETRY_WINDOW_MS`, 1000 ms by default (`stepNodeOnce`, `nodephys.go`). NVML's `nvmlDeviceGetPowerUsage` returns power averaged over a one-second window on Ampere and newer GPUs except GA100, and instantaneous power on older ones [NVML]. The same 1 s window is applied to AMD and Intel boards, which is assumed.
+
+## Temperature
+
+Each board heads for `ambient + P / wattsPerDeltaC` (`stepNodeOnce`, `nodephys.go`); a 750 W board drawing 720 W heads for 24 + 720 / 12 = 84 °C. Throttling is off by default (both thresholds 0). The constants are not calibrated against any board.
+
+## The clock model of emulated nodes
+
+An emulated node adds governor clocks to the capped board model (`gpuclock.go`). The cap implies a compute clock, `(cap / P_natural)^computeGamma`; the GPU runs at the lower of that clock and the governor's. Below the cap-implied clock the dynamic power scales as `(clock / cap clock)^clockBeta`, never above the uncapped power at the governor's clock (`GPUPowerWithClock`, `gpuclock.go`). Memory-bound work keeps its speed above `memoryKneeFrac` of the maximum clock and slows below it (`GPUThroughputWithClock`, `gpuclock.go`).
+
+The file states that every value in it is assumed and that its shape follows Karimi et al. Table III(a) [KARIMI-2024]: compute-bound runtime grows as the clock falls, a memory-bandwidth benchmark stays flat. The parameters, as the profiles set them (for example the `physics.gpu` keys of `nvidia-h100-nvl-8gpu.yaml`):
+
+| Parameter (profile key) | Value | Source |
+|---|---|---|
+| `physics.gpu.clockBeta` | 1.5 | assumed: "dynamic power falls faster than the compute clock, as the voltage falls with it" |
+| `physics.gpu.memoryKneeFrac` | 0.65 | assumed. In [KARIMI-2024] the memory-bandwidth benchmark is flat down to 700 of 1700 MHz (0.41), the lowest clock tested |
+| `physics.gpu.memoryKneeGamma` | 1.0 | assumed |
+| `physics.gpu.dataPathHoldW` | 10 W; 0 W on H100 | assumed |
+| `physics.gpu.gatingOffIdleW` | 20 W on AMD, 0 W on NVIDIA | assumed |
+| `physics.gpu.dataPathGamma` | 0.3 | assumed |
+| idle threshold, `gpuIdleUtil` (`gpuclock.go`) | utilisation 0.05 | assumed |
+
+## Vendor interfaces the agent uses
+
+| Vendor | Cap | What the vendor documents |
+|---|---|---|
+| NVIDIA | `nvidia-smi -i <index> -pl <W>` | "Value needs to be between Min and Max Power Limit as reported by nvidia-smi. Requires root." [NV-SMI] |
+| AMD | amdgpu hwmon `power1_cap`, range `power1_cap_min` to `power1_cap_max` | all three in microwatts: "minimum cap supported", "maximum cap supported", "selected power cap" [LINUX-AMDGPU] |
+| Intel | i915 or xe hwmon `power1_max` or `power2_max`, top of range `power<N>_rated_max` | Level Zero Sysman reports the minimum as unknown (`sources.l0sysman`, `intel-flex-170-4gpu.yaml`) |
+
+## What changed and by how much
+
+`simulator/CHANGES.md`, GPU rows: "Catalog corrections" (H100 SXM minimum 350 to 300 W, MI300X 350 to 400 W), "Artifact removals" (no deep idle of capped boards), "A GPU cap slows a job once", "Catalog facts reach the model" (GPU energy x2.07 on the reference scenario, as catalog maxima replaced the 300 W default), "An unknown GPU takes its labelled count", and the clock model rows, which move emulated nodes only.
