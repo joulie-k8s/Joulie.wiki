@@ -4,18 +4,14 @@ The working list of what the model holds without an official source, and of wher
 
 ## Contradictions with a source
 
-| # | Where (symbol, path) | What the code or docs say | What the source says |
-|---|---|---|---|
-| 1 | comment above `NVIDIA_H100_NVL.official.minBoardPowerW`, `pkg/hwinv/assets/hardware.yaml` | "No public minimum for the NVL; 200 W is the H100 PCIe product brief's minimum" | The H100 NVL brief PB-11773-001_v01, Table 1, gives a 200 W minimum itself [NV-H100NVL-PB]. The value is right, the comment is not. |
+None open in the next release; the ones `main` still has are listed under "Fixed in the next release".
 
 ## Docs or code that disagree with the code
 
 | # | One side | The other side |
 |---|---|---|
 | 12 | `SIM_GPU_MEMORY_GAMMA` default 1.2 (`defaultBaseModelFromEnv`, `simulator/cmd/simulator/modelresolve.go`) | 1.1 as the model's fallback (`CappedBoardGPUModel.ThroughputMultiplier`, `simulator/pkg/phys/model.go`) and 1.10 as the generator's default (`_GPU_PHYSICS_DEFAULTS`, `scripts/generate_heterogeneous_assets.py`). |
-| 13 | `SocketCapMinFractionOfTDP = 0.55` (`pkg/hwinv/catalog.go`) | `computeAbsoluteCPUCap` repeats `0.55` as a literal (`cmd/controller-manager/main.go`). |
 | 14 | Legacy class idle per board (`_GPU_PHYSICS`, `scripts/generate_heterogeneous_assets.py`): H100 NVL 60, H100 SXM 100, L40S 35, W7900 25 W | The emulated profiles' measured `physics.gpu.idleW`: 58.6 W (`nvidia-h100-nvl-8gpu.yaml`), 69.6 W (`nvidia-h100-sxm-4gpu.yaml`), 36.3 W (`nvidia-l40s-4gpu.yaml`), 10.8 W (`amd-radeon-pro-w7900-4gpu.yaml`), under `simulator/pkg/hwemu/profiles/`. |
-| 15 | Fallback per-socket TDP of a CPU missing from the catalog: the block comment says "a conservative 10W/core heuristic" (`enrichHardwareFromCatalog`, `cmd/controller-manager/twinstate.go`) | The code computes `coresPerSocket * 5.0`, with the inline comment `// ~5W/core TDP` (the same on `main`); neither figure has a source. |
 
 ## Fixed in the next release, still on main
 
@@ -23,6 +19,7 @@ The next release, whose model these pages describe (see [Home](Home)), fixes the
 
 | # | Where (symbol, path) | What `main` says | What the source says |
 |---|---|---|---|
+| 1 | comment above `NVIDIA_H100_NVL.official.minBoardPowerW`, `pkg/hwinv/assets/hardware.yaml` | "No public minimum for the NVL; 200 W is the H100 PCIe product brief's minimum" | The H100 NVL brief PB-11773-001_v01, Table 1, gives a 200 W minimum itself [NV-H100NVL-PB]. The value is right, the comment is not. |
 | 2 | comment above `_GPU_PHYSICS`, `scripts/generate_heterogeneous_assets.py` | H100 NVL "~450-480W board idle / 8 GPUs", "~480W strap" | PB-11773 has 450 W, 600 W and 300 W strap modes and no idle figure [NV-H100NVL-PB]. |
 | 3 | same comment, `scripts/generate_heterogeneous_assets.py` | "L40S: NVIDIA specifies 30W idle board power" | PB-11470-001_v02 gives no idle figure [NV-L40S-PB]. |
 | 4 | same comment, `scripts/generate_heterogeneous_assets.py` | "MI300X: AMD datasheet shows 700-750W TBP" | The data sheet gives 750 W [AMD-MI300X-DS]. |
@@ -33,6 +30,8 @@ The next release, whose model these pages describe (see [Home](Home)), fixes the
 
 | # | One side, on `main` | The other side |
 |---|---|---|
+| 13 | `SocketCapMinFractionOfTDP = 0.55` (`pkg/hwinv/catalog.go`) | `computeAbsoluteCPUCap` repeats `0.55` as a literal (`cmd/controller-manager/main.go`). |
+| 15 | Fallback per-socket TDP of a CPU missing from the catalog (the value stays assumed, see below): on `main` the block comment says "a conservative 10W/core heuristic" (`enrichHardwareFromCatalog`, `cmd/controller-manager/twinstate.go`) | The code computes `coresPerSocket * 5.0`, with the inline comment `// ~5W/core TDP` (the same on `main`); neither figure has a source. |
 | 9 | Website hardware page: SPECpower curves "are interpolated with a monotone spline" | Linear interpolation (`interpolateCurve`, `simulator/pkg/phys/model.go`). |
 | 10 | Website hardware page: GPU natural power `idle + dyn x util` (compute) and `idle + dyn x 0.65 x sqrt(util)` (memory) | `idle + dyn x u^1.02` and `idle + dyn x (0.35 sqrt(u) + 0.30 u)` (`naturalPower`, `simulator/pkg/phys/model.go`). |
 | 11 | Catalog `proxyFrom` entries (9534, 9375F, Xeon Gold 6530) read as proxy curves | No proxy curve is built; `proxyFrom` is a telemetry label (`applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go`). `XEON_GEN5_GENERIC` is not a catalog entry. |
