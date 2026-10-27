@@ -37,7 +37,7 @@ A node whose CPU has a `node2S` curve in the catalog runs that curve instead of 
 P = curve(100 x util x S(f, class))
 ```
 
-where `curve` interpolates the 11 points of the curve **linearly** between neighbours (`interpolateCurve`, `simulator/pkg/phys/model.go`) and `S` is the throughput multiplier below. Lower frequency therefore lowers power by moving the operating point down the curve: a CPU at 0.7 of its speed doing the same utilisation draws what the curve gives at 0.7 of that load. SPECpower reports power at target throughput levels, so reading the curve at delivered throughput is the closest use of it; SPEC does not publish curves at reduced frequency, so how power falls with frequency on these nodes is an assumption of the model.
+where `curve` interpolates the 11 points of the curve **linearly** between neighbours (`interpolateCurve`, `simulator/pkg/phys/model.go`) and `S` is the throughput multiplier below. Lower frequency therefore lowers power by moving the operating point down the curve: a CPU at 0.7 of its speed doing the same utilisation draws what the curve gives at 0.7 of that load. SPECpower reports power at target throughput levels, so reading the curve at delivered throughput is the closest use of it; SPEC does not publish curves at reduced frequency, so how power falls with frequency on these nodes is an assumption of the model. Published caps contradict the result: on the EPYC 9655 this model makes a cap cost more throughput than power, where every single-variable measurement found costs less ([Audit](Audit), row 17).
 
 Two details of the code:
 

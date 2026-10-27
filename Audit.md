@@ -4,7 +4,11 @@ The working list of what the model holds without an official source, and of wher
 
 ## Contradictions with a source
 
-None open in the next release; the ones `main` still has are listed under "Fixed in the next release".
+| # | Where (symbol, path) | What the code or docs say | What the source says |
+|---|---|---|---|
+| 17 | `MeasuredCurveCPUModel.Power` and `ThroughputMultiplier` (`simulator/pkg/phys/model.go`), `cpuPower` (`simulator/cmd/simulator/nodephys.go`) | A capped CPU on a SPECpower curve draws the curve at load x S(f), so a power cut comes out of delivered throughput: at experiment 01's eco cap the EPYC 9655 gives throughput ratio = (power ratio)^g with g 1.4 to 2.0, and memory-bound work the same g as compute-bound | Single-variable frequency or package caps give g 0.46 to 0.78 for compute-bound work, Table 4 [JACKSON-2023] and [JELVANI-2025], and about 0.3 on drawn power for memory-bound work (HPCG), Table 6 [PATKI-2025]; all older families (Zen 2, Cascade Lake), no clean Zen 4 or Zen 5 data. The change is planned for this release ([CPU power model](CPU-Power-Model)) |
+
+The ones `main` still has and the next release fixes are listed under "Fixed in the next release".
 
 ## Docs or code that disagree with the code
 

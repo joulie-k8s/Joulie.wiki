@@ -77,6 +77,9 @@ The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) 
 | UJENIYA-2026 | Aditya Ujeniya, Jan Eitzinger, Georg Hager et al. "Architectural Trade-offs in the Energy-Efficient Era: A Comparative Study of power-capping NVIDIA H100 and H200", preprint, <https://arxiv.org/abs/2604.11391v2> | 2026-10-27: Fig. 2a (cuBLAS DGEMM under caps), Fig. 4a (STREAM Triad under caps) |
 | MAYR-2026 | Martin Mayr, Sebastian Wind, Lukas Schröder et al. "AI Application Benchmarking: Power-Aware Performance Analysis for Vision and Language Models", preprint, <https://arxiv.org/abs/2603.16164v2> | 2026-10-27: Tables 3 and 4 (MI300X and H100 throughput at power limits) |
 | AFZAL-2025 | Ayesha Afzal, Anna Kahler, Georg Hager et al. "GROMACS Unplugged: How Power Capping and Frequency Shapes Performance on GPUs", preprint, <https://arxiv.org/abs/2510.06902v1> | 2026-10-27: Fig. 4b (GROMACS on the L40 under caps), Fig. 5b (BabelStream Triad) |
+| JACKSON-2023 | Adrian Jackson, Alan Simpson, Andrew Turner. "Emissions and energy efficiency on large-scale high performance computing facilities: ARCHER2 UK national supercomputing service case study", preprint, <https://arxiv.org/abs/2309.05440v1> | 2026-10-27: Table 4 (applications at 2.0 GHz against the default frequency, energy and performance ratios) |
+| JELVANI-2025 | Alborz Jelvani, Richard P Martin, Santosh Nagarakatte. "How to Increase Energy Efficiency with a Single Linux Command", preprint, <https://arxiv.org/abs/2506.16046v1> | 2026-10-27: the text on a 120 W RAPL limit against the 150 W default on a Xeon Gold 6242 |
+| PATKI-2025 | Patki et al. "A Global Perspective on Supercomputer Power Provisioning", ICS '25, doi 10.1145/3721145.3734532, <https://osti.gov/servlets/purl/2575291> | 2026-10-27: Table 6 (HPL and HPCG on 64 Hawk nodes, uncapped, static and dynamic node caps) |
 
 ## Facility
 
