@@ -35,6 +35,7 @@ The next release, whose model these pages describe (see [Home](Home)), fixes the
 | 9 | Website hardware page: SPECpower curves "are interpolated with a monotone spline" | Linear interpolation (`interpolateCurve`, `simulator/pkg/phys/model.go`). |
 | 10 | Website hardware page: GPU natural power `idle + dyn x util` (compute) and `idle + dyn x 0.65 x sqrt(util)` (memory) | `idle + dyn x u^1.02` and `idle + dyn x (0.35 sqrt(u) + 0.30 u)` (`naturalPower`, `simulator/pkg/phys/model.go`). |
 | 11 | Catalog `proxyFrom` entries (9534, 9375F, Xeon Gold 6530) read as proxy curves | No proxy curve is built; `proxyFrom` is a telemetry label (`applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go`). `XEON_GEN5_GENERIC` is not a catalog entry. |
+| 16 | Experiments 02 and 03 (`05_sweep.py`) never pass `GENERATED_CLASSES` to `03_install_components.sh`, so the installer loads `experiments/kwok-cluster/manifests/10-node-classes.yaml`, the H100 NVL row alone | The 02 README's per-family table: in Kubernetes mode the H100 SXM, L40S, MI300X and W7900 ran with `computeGamma` 1, `memoryEpsilon` 0.2, `memoryGamma` 1.2 and 30 W idle per GPU, the simulator defaults (`sim_debug_nodes.json` of a 2026-10-27 run); experiment 01 passes it |
 
 ## Measured curves whose tuning differs from a default node
 
@@ -80,7 +81,7 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - `SIM_GPU_AMBIENT_TEMP_C` 24 °C, `SIM_GPU_THERMAL_TAU_MS` 2500 ms, `SIM_GPU_WATTS_PER_DELTA_C` 12 W/°C.
 - Natural power shape: exponent 1.02, 0.35 and 0.30 (`naturalPower`, `model.go`); class weights, feed 0.10, blend 0.60 / 0.40 (`gpuBoundnessWeights`, `model.go`).
 - Spreading the node's GPU utilisation over `ceil(u x n)` boards (`gpuDevicePowers`, `nodephys.go`).
-- Every family's `idleWattsPerGpu` and `memoryGamma`; the W7900's `computeGamma` and the AMD families' `memoryEpsilon`, which take the defaults 1.0 and 0.20; the defaults 30, 1.0, 0.20, 1.10 themselves (`_GPU_PHYSICS`, `_GPU_PHYSICS_DEFAULTS`, `scripts/generate_heterogeneous_assets.py`). The H100, L40S and MI300X `computeGamma` and the NVIDIA `memoryEpsilon` are fitted to published data ([GPU power model](GPU-Power-Model#per-family-parameters)).
+- The MI300X's `idleWattsPerGpu` (the others are site measurements, not published sources); every family's `memoryGamma`; the W7900's `computeGamma` and the AMD families' `memoryEpsilon`, which take the defaults 1.0 and 0.20; the defaults 30, 1.0, 0.20, 1.10 themselves (`_GPU_PHYSICS`, `_GPU_PHYSICS_DEFAULTS`, `scripts/generate_heterogeneous_assets.py`). The H100, L40S and MI300X `computeGamma` and the NVIDIA `memoryEpsilon` are fitted to published data ([GPU power model](GPU-Power-Model#per-family-parameters)).
 - Clock model: `physics.gpu.clockBeta` 1.5, `memoryKneeFrac` 0.65, `memoryKneeGamma` 1.0, `dataPathHoldW` 10 W (0 W on H100), `gatingOffIdleW` 20 W on AMD (0 W on NVIDIA), `dataPathGamma` 0.3 (for example the `physics.gpu` keys of `simulator/pkg/hwemu/profiles/nvidia-h100-nvl-8gpu.yaml`); idle threshold 0.05 (`gpuIdleUtil`, `gpuclock.go`).
 
 **Governors** ([page](Governors))

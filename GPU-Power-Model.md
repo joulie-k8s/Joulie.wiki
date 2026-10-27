@@ -54,12 +54,16 @@ The node's GPU utilisation is spread over its boards, not averaged: `ceil(u_avg 
 
 | Product | `idleWattsPerGpu` | `computeGamma` | `memoryEpsilon` | `memoryGamma` |
 |---|---|---|---|---|
-| NVIDIA H100 NVL | 60 | 0.50 | 0.01 | 0.90 |
-| NVIDIA H100 80GB HBM3 (SXM) | 100 | 0.43 | 0.01 | 0.90 |
-| NVIDIA L40S | 35 | 1.20 | 0.01 | 1.10 |
+| NVIDIA H100 NVL | 58.6 | 0.50 | 0.01 | 0.90 |
+| NVIDIA H100 80GB HBM3 (SXM) | 69.6 | 0.43 | 0.01 | 0.90 |
+| NVIDIA L40S | 36.3 | 1.20 | 0.01 | 1.10 |
 | AMD Instinct MI300X | 120 | 0.62 | 0.20 | 1.10 |
-| AMD Radeon PRO W7900 | 25 | 1.00 | 0.20 | 1.10 |
+| AMD Radeon PRO W7900 | 10.8 | 1.00 | 0.20 | 1.10 |
 | any other product | 30 | 1.0 | 0.20 | 1.10 |
+
+`idleWattsPerGpu` is the idle draw measured on real nodes (the table below), except the MI300X's 120 W, which no measurement or document gives.
+
+The experiments' sweeps pass these classes to the simulator (`GENERATED_CLASSES`, `05_sweep.py`); on `main` experiments 02 and 03 did not, so the installer loaded `experiments/kwok-cluster/manifests/10-node-classes.yaml`, the H100 NVL row alone, and every other family ran on the simulator defaults ([Audit](Audit), row 16).
 
 `computeGamma` is fitted to published throughput of one system at two or more power limits: per point `ln(throughput ratio) / ln(cap / reference power)`, over points a least-squares fit through the origin in log space. A family without such data takes the defaults of an unknown GPU. The model divides the cap by the power the job draws uncapped; the fits divide it by the board maximum or by the measured uncapped draw, which agree for work that draws the board maximum. Checked on 2026-10-27 by one research pass per family and a second that downloaded every source again and recomputed every fit.
 
@@ -86,9 +90,9 @@ The node's GPU utilisation is spread over its boards, not averaged: `ceil(u_avg 
 | "AMD MI300X architecture whitepaper: CDNA3 sustains ~90% compute at 85% power cap → gamma ≈ 0.85" | Not found (the CDNA 3 white paper could not be read for this check). **No source for 0.85.** |
 | "GDDR6 (L40S, W7900) is more sensitive than HBM3 to clock throttling → higher memoryEpsilon" | No source given or found. **No source for any `memoryEpsilon` or `memoryGamma`.** |
 
-What measurements exist in the repository: the emulated profiles record idle readings of real nodes, taken read-only in 2026-10, as their `physics.gpu.idleW`:
+The idle measurements: the emulated profiles record idle readings of real nodes, taken read-only in 2026-10, as their `physics.gpu.idleW`, and the classes above take them:
 
-| Profile (key) | Measured idle per board | Legacy class value above |
+| Profile (key) | Measured idle per board | Class value on `main` |
 |---|---|---|
 | H100 NVL (`physics.gpu.idleW`, `nvidia-h100-nvl-8gpu.yaml`) | 58.6 W | 60 W |
 | H100 SXM (`physics.gpu.idleW`, `nvidia-h100-sxm-4gpu.yaml`) | 69.6 W | 100 W |
