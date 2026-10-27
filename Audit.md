@@ -4,11 +4,7 @@ The working list of what the model holds without an official source, and of wher
 
 ## Contradictions with a source
 
-| # | Where (symbol, path) | What the code or docs say | What the source says |
-|---|---|---|---|
-| 17 | `MeasuredCurveCPUModel.Power` and `ThroughputMultiplier` (`simulator/pkg/phys/model.go`), `cpuPower` (`simulator/cmd/simulator/nodephys.go`) | A capped CPU on a SPECpower curve draws the curve at load x S(f), so a power cut comes out of delivered throughput: at experiment 01's eco cap the EPYC 9655 gives throughput ratio = (power ratio)^g with g 1.4 to 2.0, and memory-bound work the same g as compute-bound | A frequency cap on seven applications on 2 to 8 nodes, Table 4 [JACKSON-2023], and a 120 W RAPL limit on one node [JELVANI-2025] give g 0.29 to 0.78; the sources do not classify these applications. On 64 nodes, node caps give HPCG 0.24 to 0.32 and HPL 1.85 to 2.52, Table 6 [PATKI-2025]. All older families (Zen 2, Cascade Lake), no clean Zen 4 or Zen 5 data. The change is planned for this release ([CPU power model](CPU-Power-Model)) |
-
-The ones `main` still has and the next release fixes are listed under "Fixed in the next release".
+None open in the next release. The ones `main` still has and the next release fixes are listed under "Fixed in the next release".
 
 ## Docs or code that disagree with the code
 
@@ -24,6 +20,7 @@ The next release, whose model these pages describe (see [Home](Home)), fixes the
 | # | Where (symbol, path) | What `main` says | What the source says |
 |---|---|---|---|
 | 1 | comment above `NVIDIA_H100_NVL.official.minBoardPowerW`, `pkg/hwinv/assets/hardware.yaml` | "No public minimum for the NVL; 200 W is the H100 PCIe product brief's minimum" | The H100 NVL brief PB-11773-001_v01, Table 1, gives a 200 W minimum itself [NV-H100NVL-PB]. The value is right, the comment is not. |
+| 17 | `MeasuredCurveCPUModel.Power` and `ThroughputMultiplier` (`simulator/pkg/phys/model.go`), `cpuPower` (`simulator/cmd/simulator/nodephys.go`) | `main`: a capped CPU on a SPECpower curve draws the curve at load x S(f), so a power cut comes out of delivered throughput: at experiment 01's eco cap the EPYC 9655 gives throughput ratio = (power ratio)^g with g 1.4 to 2.0, and memory-bound work the same g as compute-bound | A frequency cap on seven applications on 2 to 8 nodes, Table 4 [JACKSON-2023], and a 120 W RAPL limit on one node [JELVANI-2025] give g 0.29 to 0.78; the sources do not classify these applications. On 64 nodes, node caps give HPCG 0.24 to 0.32 and HPL 1.85 to 2.52, Table 6 [PATKI-2025]. All older families (Zen 2, Cascade Lake), no clean Zen 4 or Zen 5 data. The next release reads the curve at the utilization and scales its dynamic part by `f^betaFreq`, fitted to these rows ([CPU power model](CPU-Power-Model#measured-curve-model)) |
 | 2 | comment above `_GPU_PHYSICS`, `scripts/generate_heterogeneous_assets.py` | H100 NVL "~450-480W board idle / 8 GPUs", "~480W strap" | PB-11773 has 450 W, 600 W and 300 W strap modes and no idle figure [NV-H100NVL-PB]. |
 | 3 | same comment, `scripts/generate_heterogeneous_assets.py` | "L40S: NVIDIA specifies 30W idle board power" | PB-11470-001_v02 gives no idle figure [NV-L40S-PB]. |
 | 4 | same comment, `scripts/generate_heterogeneous_assets.py` | "MI300X: AMD datasheet shows 700-750W TBP" | The data sheet gives 750 W [AMD-MI300X-DS]. |
@@ -61,7 +58,7 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 
 - `SocketCapMinFractionOfTDP` 0.55 (`pkg/hwinv/catalog.go`). AMD publication 58002 says only that the package power limit may be set "lower than the TDP minimum" [AMD-58002].
 - `SIM_BASE_IDLE_W` 80 W; `defaultPMaxW` 420 W; `defaultCPUSocketCapMaxW` 400 W.
-- `SIM_ALPHA_UTIL` 1.15, `SIM_BETA_FREQ` 1.35.
+- `SIM_ALPHA_UTIL` 1.15. (`SIM_BETA_FREQ` is fitted to published caps on other CPUs, [CPU power model](CPU-Power-Model#measured-curve-model); for the modelled CPUs themselves it remains an assumption.)
 - `SIM_F_MIN_MHZ` 1200 and `SIM_F_MAX_MHZ` 3200 MHz; `SIM_CPU_LOWEST_NONLINEAR_FREQ_MHZ` 1800 MHz.
 - `SIM_RAPL_HEADROOM_W` 5 W.
 - `SIM_DVFS_RAMP_MS` 500 ms and its 50 ms floor (`stepNodeOnce`, `nodephys.go`); `SIM_CPU_CAP_APPLY_TAU_MS` 250 ms; `SIM_CPU_TELEMETRY_WINDOW_MS` 250 ms.

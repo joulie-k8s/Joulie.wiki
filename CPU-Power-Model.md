@@ -14,7 +14,7 @@ Five facts follow a fixed precedence: node class key, else environment variable,
 | Peak CPU power of the analytic model | `SIM_P_MAX_W`, constant `defaultPMaxW` | sockets x catalog TDP, else 420 W | sockets x TDP assumes a package draws its TDP at full load; no source states that. 420 W is assumed |
 | Socket cap maximum | `SIM_CPU_SOCKET_CAP_MAX_W`, constant `defaultCPUSocketCapMaxW` | catalog TDP, else 400 W | TDP: vendor; 400 W assumed |
 | Utilisation exponent | `SIM_ALPHA_UTIL` | 1.15 | assumed |
-| Frequency exponent | `SIM_BETA_FREQ` | 1.35 | assumed |
+| Frequency exponent | `SIM_BETA_FREQ` | 1.44, on the analytic model and on a curve | fitted to published caps (Measured curve model below); 1.35 on `main`, assumed |
 | Minimum and maximum frequency | `SIM_F_MIN_MHZ`, `SIM_F_MAX_MHZ` | 1200, 3200 MHz | assumed; not taken from any catalog CPU |
 | Lowest non-linear frequency (the knee) | `SIM_CPU_LOWEST_NONLINEAR_FREQ_MHZ` | 1800 MHz | the concept is the kernel's `lowest_nonlinear_perf` [LINUX-AMD-PSTATE]; the value is assumed |
 | Cap below which a cap is refused | `SIM_RAPL_CAP_MIN_W` | 0 W | no vendor publishes a minimum package power limit (see below) |
@@ -31,18 +31,23 @@ A node whose CPU has a `node2S` curve in the catalog runs that curve instead of 
 
 ## Measured curve model
 
-`MeasuredCurveCPUModel.Power` (`simulator/pkg/phys/model.go`) reads the SPECpower curve of the node:
+`MeasuredCurveCPUModel.Power` (`simulator/pkg/phys/model.go`) reads the SPECpower curve of the node at the utilization and scales its dynamic part with the frequency scale `f`, as the analytic model does:
 
 ```text
-P = curve(100 x util x S(f, class))
+P = curve(0) + (curve(100 x util) - curve(0)) x f^betaFreq
 ```
 
-where `curve` interpolates the 11 points of the curve **linearly** between neighbours (`interpolateCurve`, `simulator/pkg/phys/model.go`) and `S` is the throughput multiplier below. Lower frequency therefore lowers power by moving the operating point down the curve: a CPU at 0.7 of its speed doing the same utilisation draws what the curve gives at 0.7 of that load. SPECpower reports power at target throughput levels, so reading the curve at delivered throughput is the closest use of it; SPEC does not publish curves at reduced frequency, so how power falls with frequency on these nodes is an assumption of the model. Published caps contradict the result: on the EPYC 9655 this model makes a cap cost more throughput than power for every workload class, where the frequency and RAPL caps found on 1 to 8 nodes cost less; only a node cap on a 64-node HPL run cost more ([Audit](Audit), row 17).
+multiplied by `1 - 0.35 x thermalThrottle` when thermal throttling is on. `curve` interpolates the 11 points of the curve **linearly** between neighbours (`interpolateCurve`), so it stays monotonic. The jobs run at the throughput multiplier `S(f, class)` below; memory and IO intensity act through `S` only, not through power. `MeasuredCurveCPUModel.Power` computes the curve at `util x activity` (`cpuActivityFactor`) only to return 0 for a zero curve.
 
-Two details of the code:
+SPECpower gives power against load at full frequency, not at reduced frequency, so the frequency law is a model. `betaFreq` (`SIM_BETA_FREQ`, 1.44) is fitted to published caps on servers, and `TestBetaFreqFit` (`simulator/cmd/simulator/cpufit_test.go`) refits it from the committed rows and job mix:
 
-- Between its load points a curve is interpolated linearly (`interpolateCurve`, `simulator/pkg/phys/model.go`), so it stays monotonic.
-- `MeasuredCurveCPUModel.Power` computes the curve at `util x activity` (`cpuActivityFactor`, `simulator/pkg/phys/model.go`) but uses that value only to return 0 for a zero curve; the power returned does not depend on the activity factor. On a curve node, memory and IO intensity change power only through `S`.
+- **Rows.** A published pair enters when one setting (a frequency or a power limit) changes for the same application on the same nodes, the source gives the throughput ratio and the drawn power ratio, and the job spans at most 8 nodes. In: seven applications at 2.0 GHz against 2.25 GHz with turbo on 2 to 8 ARCHER2 nodes, Table 4 [JACKSON-2023], and 638.imagick_s at a 120 W RAPL limit against 150 W on one Xeon Gold 6242 [JELVANI-2025]. Out: HPL and HPCG under node caps on 64 Hawk nodes, Table 6 [PATKI-2025], and a SPEC CPU2017 pair on the EPYC 9965 whose runs differ in several settings. The 8-node threshold is a judgment: the simulator has no synchronization across nodes, which would equally rule out the 2 to 8 node runs; on one node only, imagick alone remains and `betaFreq` is 1.51.
+- **Target.** The median `g = ln(throughput ratio) / ln(power ratio)` of the rows in, 0.48; they span 0.29 to 0.78. No source classifies these applications, so the target applies to experiment 01's job mix, not to a class.
+- **Fit.** At experiment 01's eco cap (60 % of sockets x TDP), each of its node types (20 x EPYC 9655 and 10 x 9965 on curves, 10 x 9375F on the analytic model) at full load solves its frequency (`cpuPower`), and each job runs at the throughput of its class and intensities; `betaFreq` is the value whose mean `g`, weighted by the jobs' CPU units and the nodes, equals 0.48. The band 0.29 to 0.78 is `betaFreq` 2.46 to 0.86. At 1.44 the `cpu_analytics` jobs give `g` 0.59 and the memory-intensive `cpu_preprocess` jobs 0.22.
+- **Assumptions.** `g` carries across hardware: ARCHER2's idle nodes draw "around 50% of power of a fully loaded compute node" [JACKSON-2023], against 17 % on the 9655 curve, so a frequency cut saves a smaller share of power there and its `g` leans higher than the 9655's would. The rows are Zen 2 and Cascade Lake; no clean pair exists for Zen 4, Zen 5 or recent Xeons. The cap binds on the curve's whole-server power, where a real package limit leaves the rest of the server out.
+- **Consequence.** Every value in the band makes a cap cost less throughput than power, so a CPU cap saving energy per job is an input of the model, not a finding of the experiments.
+
+Before the next release, power was the curve at `100 x util x S(f, class)`: every watt a cap saved came out of delivered throughput, and on the EPYC 9655 at experiment 01's cap `g` was 1.4 to 2.0 for every class ([Audit](Audit), row 17).
 
 ## Analytic model
 
