@@ -80,7 +80,7 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - `SIM_GPU_AMBIENT_TEMP_C` 24 °C, `SIM_GPU_THERMAL_TAU_MS` 2500 ms, `SIM_GPU_WATTS_PER_DELTA_C` 12 W/°C.
 - Natural power shape: exponent 1.02, 0.35 and 0.30 (`naturalPower`, `model.go`); class weights, feed 0.10, blend 0.60 / 0.40 (`gpuBoundnessWeights`, `model.go`).
 - Spreading the node's GPU utilisation over `ceil(u x n)` boards (`gpuDevicePowers`, `nodephys.go`).
-- Every family's `idleWattsPerGpu`, `computeGamma`, `memoryEpsilon`, `memoryGamma`, and the defaults 30, 1.0, 0.20, 1.10 (`_GPU_PHYSICS`, `_GPU_PHYSICS_DEFAULTS`, `scripts/generate_heterogeneous_assets.py`).
+- Every family's `idleWattsPerGpu` and `memoryGamma`; the W7900's `computeGamma` and the AMD families' `memoryEpsilon`, which take the defaults 1.0 and 0.20; the defaults 30, 1.0, 0.20, 1.10 themselves (`_GPU_PHYSICS`, `_GPU_PHYSICS_DEFAULTS`, `scripts/generate_heterogeneous_assets.py`). The H100, L40S and MI300X `computeGamma` and the NVIDIA `memoryEpsilon` are fitted to published data ([GPU power model](GPU-Power-Model#per-family-parameters)).
 - Clock model: `physics.gpu.clockBeta` 1.5, `memoryKneeFrac` 0.65, `memoryKneeGamma` 1.0, `dataPathHoldW` 10 W (0 W on H100), `gatingOffIdleW` 20 W on AMD (0 W on NVIDIA), `dataPathGamma` 0.3 (for example the `physics.gpu` keys of `simulator/pkg/hwemu/profiles/nvidia-h100-nvl-8gpu.yaml`); idle threshold 0.05 (`gpuIdleUtil`, `gpuclock.go`).
 
 **Governors** ([page](Governors))

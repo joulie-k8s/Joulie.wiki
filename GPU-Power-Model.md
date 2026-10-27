@@ -54,14 +54,26 @@ The node's GPU utilisation is spread over its boards, not averaged: `ceil(u_avg 
 
 | Product | `idleWattsPerGpu` | `computeGamma` | `memoryEpsilon` | `memoryGamma` |
 |---|---|---|---|---|
-| NVIDIA H100 NVL | 60 | 1.50 | 0.15 | 0.90 |
-| NVIDIA H100 80GB HBM3 (SXM) | 100 | 1.40 | 0.15 | 0.90 |
-| NVIDIA L40S | 35 | 1.20 | 0.25 | 1.10 |
-| AMD Instinct MI300X | 120 | 0.85 | 0.10 | 0.85 |
-| AMD Radeon PRO W7900 | 25 | 1.10 | 0.30 | 1.20 |
+| NVIDIA H100 NVL | 60 | 0.50 | 0.01 | 0.90 |
+| NVIDIA H100 80GB HBM3 (SXM) | 100 | 0.43 | 0.01 | 0.90 |
+| NVIDIA L40S | 35 | 1.20 | 0.01 | 1.10 |
+| AMD Instinct MI300X | 120 | 0.62 | 0.20 | 1.10 |
+| AMD Radeon PRO W7900 | 25 | 1.00 | 0.20 | 1.10 |
 | any other product | 30 | 1.0 | 0.20 | 1.10 |
 
-These values are assumptions, and the comment above `_GPU_PHYSICS` (`scripts/generate_heterogeneous_assets.py`) says so. Until the next release, that comment on `main` names sources for them; checked against those sources on 2026-10-27:
+`computeGamma` is fitted to published throughput of one system at two or more power limits: per point `ln(throughput ratio) / ln(cap / reference power)`, over points a least-squares fit through the origin in log space. A family without such data takes the defaults of an unknown GPU. The model divides the cap by the power the job draws uncapped; the fits divide it by the board maximum or by the measured uncapped draw, which agree for work that draws the board maximum. Checked on 2026-10-27 by one research pass per family and a second that downloaded every source again and recomputed every fit.
+
+| Product | Value | Data | Caps covered |
+|---|---|---|---|
+| H100 SXM | 0.43: fit 0.428 over 19 points, 0.24 to 0.57 per point, 0.35 (prefill) to 0.50 (DGEMM) by source | MLPerf Inference v3.1 and v4.0, NVIDIA closed, DGX-H100, MaxQ against MaxP: the `power_limit` of `closed/NVIDIA/configs/<benchmark>/Offline/__init__.py` and the throughput of `mlperf_log_summary.txt` [MLPERF-INF-V31] [MLPERF-INF-V40]; cuBLAS DGEMM on the H100 SXM5 94GB, Fig. 2a [UJENIYA-2026]; LLM prefill, Fig. 9a [SPLITWISE-2024] | 350 to 650 W of 700 W |
+| H100 NVL | 0.50, from the H100 PCIe | No published data for the NVL. The H100 PCIe, the same GH100 silicon on a PCIe board, gives 0.508 over 12 MLPerf Inference v3.0 and v3.1 points, 0.500 without 3 pairs whose MaxQ run also changes other settings [MLPERF-INF-V30] [MLPERF-INF-V31]; 0.63 to 0.65 if those boards ran in their 310 W mode | 200 to 300 W of 350 W |
+| L40S | 1.20, kept: inside the published range | L40S at one cap: MLPerf Inference v4.0 SDXL, Fujitsu at 280 W ("GPUs ran with power limitation of 280W instead of original power mode 350W", `power_settings.txt`) against MaxP L40S systems, 0.76 to 1.07, a lower bound since no MaxP draw is published [MLPERF-INF-V40]. L40 (AD102, 300 W), GROMACS: 1.03 to 1.45 at caps of 50 to 70 %, Fig. 4b [AFZAL-2025] | 80 % (L40S), 50 to 98 % (L40) |
+| MI300X | 0.62 over 12 points; ResNet-50 0.78, ViT-L/16 0.74, LLaMA3-8B pre-training 0.35 | Tables 3 and 4 [MAYR-2026]. Against each workload's own uncapped draw only ViT fits the model's form (0.81) | 400 to 700 W of 750 W |
+| Radeon PRO W7900 | 1.0, the default | No published throughput under a power limit for any RDNA3 GPU | none |
+
+`memoryEpsilon`: published memory-bound work draws 0.44 to 0.48 of the board maximum uncapped (STREAM Triad at 332 to 334 W on a 700 W H100, Fig. 4a [UJENIYA-2026]; LLM decode, Fig. 8b [SPLITWISE-2024]), so caps of half the maximum and above do not slow it: Triad keeps 2.18 TB/s at every cap from 300 to 700 W [UJENIYA-2026], and L40 BabelStream Triad keeps 608 GB/s from 100 to 300 W, Fig. 5b [AFZAL-2025]. The model draws more for memory-bound work (`memoryCurve` in `CappedBoardGPUModel.naturalPower`: 0.65 of the dynamic range at full utilization), so a 70 % cap binds on it a little; 0.01 keeps that from slowing it, since 0 reads as unset (the 0.2 fallback of `ThroughputMultiplier`). Below a job's own draw the sources disagree: Triad keeps 0.995 at 0.6 of its draw, LLM decode at maximum batch keeps 0.63 at 0.62 (Fig. 9b [SPLITWISE-2024]); no experiment caps that low. No AMD family has data: the defaults. `memoryGamma` has no source.
+
+`main` still has the earlier values (1.50, 1.40, 1.20, 0.85, 1.10 and `memoryEpsilon` 0.15 to 0.30), and its comment names sources for them; checked against those sources on 2026-10-27:
 
 | Claim in the comment on `main` | What the source says |
 |---|---|
@@ -83,7 +95,7 @@ What measurements exist in the repository: the emulated profiles record idle rea
 | L40S (`physics.gpu.idleW`, `nvidia-l40s-4gpu.yaml`) | 36.3 W | 35 W |
 | Radeon PRO W7900 (`physics.gpu.idleW`, `amd-radeon-pro-w7900-4gpu.yaml`) | 10.8 W | 25 W |
 
-These are site measurements, not published sources. A public `nvidia-smi` output in a GitHub issue shows four idle L40S at P8 drawing 31 W each (`sources.cryodrgn477`, `nvidia-l40s-4gpu.yaml`). The emulated profiles run every family with `computeGamma` 1.0 and mark it "assumed" (for example `physics.gpu.computeGamma`, `nvidia-h100-nvl-8gpu.yaml`).
+These are site measurements, not published sources. A public `nvidia-smi` output in a GitHub issue shows four idle L40S at P8 drawing 31 W each (`sources.cryodrgn477`, `nvidia-l40s-4gpu.yaml`). The emulated profiles run every family with `computeGamma` 1.0 and mark it "assumed" (for example `physics.gpu.computeGamma`, `nvidia-h100-nvl-8gpu.yaml`). They do not take the fitted values yet.
 
 ## Cap settling
 

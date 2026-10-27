@@ -66,6 +66,18 @@ The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) 
 | MAYR-2026 | Martin Mayr, Sebastian Wind, Lukas Schröder, Mohammadmoein Moradi, Georg Hager, Harald Köstler, Gerhard Wellein. "AI Application Benchmarking: Power-Aware Performance Analysis for Vision and Language Models", arXiv 2603.16164, 2026, **preprint**, <https://arxiv.org/abs/2603.16164> | 2026-10-27, sections 3.3 and 6 |
 | JIANG-2026 | Yiwei Jiang, Sangeeta Chowdhary, Nathaniel Morris, Rutwik Jain, Srilatha Manne, Sam Bayliss (AMD Research). "Power Aware Dynamic Reallocation For Inference", arXiv 2601.12241, 2026, **preprint**, <https://arxiv.org/abs/2601.12241> | 2026-10-27, section 2.2 |
 
+## Measurements under power limits
+
+| Key | Source | Read |
+|---|---|---|
+| MLPERF-INF-V30 | MLCommons, MLPerf Inference v3.0 results, NVIDIA closed division: `closed/NVIDIA/configs/<benchmark>/Offline/__init__.py` (`power_limit` of the MaxQ classes) and `closed/NVIDIA/results/<system>/<benchmark>/Offline/performance/run_1/mlperf_log_summary.txt`, <https://github.com/mlcommons/inference_results_v3.0> | 2026-10-27: H100 PCIe 80GB MaxQ and MaxP pairs |
+| MLPERF-INF-V31 | MLCommons, MLPerf Inference v3.1 results, as for v3.0, <https://github.com/mlcommons/inference_results_v3.1> | 2026-10-27: DGX-H100 (H100 SXM 80GB) and H100 PCIe MaxQ and MaxP pairs |
+| MLPERF-INF-V40 | MLCommons, MLPerf Inference v4.0 results, as for v3.0, and Fujitsu's `closed/Fujitsu/measurements/CDI_L40Sx8_TRT/stable-diffusion-xl/Offline/power_settings.txt`, <https://github.com/mlcommons/inference_results_v4.0> | 2026-10-27: DGX-H100 MaxQ and MaxP pairs; L40S SDXL at 280 W against MaxP L40S systems |
+| SPLITWISE-2024 | Pratyush Patel, Esha Choukse, Chaojie Zhang et al. "Splitwise: Efficient generative LLM inference using phase splitting", ISCA 2024, <https://arxiv.org/abs/2311.18677v2> | 2026-10-27: Fig. 8 (power draw per phase), Fig. 9 (TTFT and TBT under caps of 200 to 700 W on DGX-H100) |
+| UJENIYA-2026 | Aditya Ujeniya, Jan Eitzinger, Georg Hager et al. "Architectural Trade-offs in the Energy-Efficient Era: A Comparative Study of power-capping NVIDIA H100 and H200", preprint, <https://arxiv.org/abs/2604.11391v2> | 2026-10-27: Fig. 2a (cuBLAS DGEMM under caps), Fig. 4a (STREAM Triad under caps) |
+| MAYR-2026 | Martin Mayr, Sebastian Wind, Lukas Schröder et al. "AI Application Benchmarking: Power-Aware Performance Analysis for Vision and Language Models", preprint, <https://arxiv.org/abs/2603.16164v2> | 2026-10-27: Tables 3 and 4 (MI300X and H100 throughput at power limits) |
+| AFZAL-2025 | Ayesha Afzal, Anna Kahler, Georg Hager et al. "GROMACS Unplugged: How Power Capping and Frequency Shapes Performance on GPUs", preprint, <https://arxiv.org/abs/2510.06902v1> | 2026-10-27: Fig. 4b (GROMACS on the L40 under caps), Fig. 5b (BabelStream Triad) |
+
 ## Facility
 
 | Key | Source | Read |
