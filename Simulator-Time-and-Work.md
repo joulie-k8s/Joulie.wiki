@@ -1,6 +1,6 @@
 # Simulator time and work
 
-How the simulator measures work, how fast a job advances, which clock the physics and the jobs run on, and how the experiments start a run at regime (prefill). These are design choices of the simulator: no external source defines them, and none is cited. Code references name the symbol first, then its file (see [Home](Home) for which code).
+How the simulator measures work, how fast a job advances, which clock the physics and the jobs run on, and how the experiments start a run at regime (prefill). These are design choices of the simulator: no external source defines them, and none is cited. Every CPU core and every GPU does the same work per second whatever its model; per-device speed is [#107](https://github.com/joulie-k8s/Joulie/issues/107). Code references name the symbol first, then its file (see [Home](Home) for which code).
 
 ## Work units and base speed
 

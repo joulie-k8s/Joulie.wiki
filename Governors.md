@@ -2,6 +2,8 @@
 
 A frequency governor chooses the clock a CPU or GPU runs at below its power cap. Joulie names one vendor-neutral preset per component in `NodeTwin.spec`; `pkg/governor` is the only place a preset becomes a native setting. This page gives the native settings each preset maps to, the kernel and vendor rules behind them, and how emulated nodes model each governor.
 
+Characterising governors on real nodes ([#106](https://github.com/joulie-k8s/Joulie/issues/106)) would replace what emulated nodes assume about them with measurements.
+
 Code references name the symbol first, then its file (see [Home](Home) for which code).
 
 ## Presets

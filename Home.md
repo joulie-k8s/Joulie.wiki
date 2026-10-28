@@ -2,6 +2,8 @@
 
 This wiki holds the detail behind Joulie's models: how the hardware is described, the physics the simulator runs, the datasheets and papers each number comes from, and how the synthetic workloads are generated. The user documentation at <https://joulie-k8s.github.io/Joulie/> says how to use Joulie; this wiki says why its numbers are what they are, and which of them are still assumptions.
 
+The simulator is Joulie's test bed for its behaviour: caps applied, placement, policies and governors. Its models are assumptions or fits to published data, not measurements on our nodes; every CPU core and every GPU does the same work per second whatever its model. Its energy figures therefore do not show what Joulie saves on real hardware. What meaningful experiments need is tracked in the milestone [Evidence-based evaluation](https://github.com/joulie-k8s/Joulie/milestone/1).
+
 ## Pages
 
 | Page | What it covers |

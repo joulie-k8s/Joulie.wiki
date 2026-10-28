@@ -2,6 +2,8 @@
 
 How the simulator turns a GPU's utilisation, workload class and power cap into board power and job speed (the capped board model), the parameters each GPU family runs with and where they come from, and the clock model that emulated nodes add.
 
+Measuring caps on real nodes ([#106](https://github.com/joulie-k8s/Joulie/issues/106)) and board power against utilization ([#108](https://github.com/joulie-k8s/Joulie/issues/108)) would replace these assumptions and fits with measurements.
+
 Code references name the symbol first, then its file (see [Home](Home) for which code). `modelresolve.go` and `nodephys.go` are under `simulator/cmd/simulator/`, `model.go` and `gpuclock.go` under `simulator/pkg/phys/`, and the profiles under `simulator/pkg/hwemu/profiles/`.
 
 ## Defaults
@@ -77,7 +79,7 @@ The experiments' installers load these classes (`GENERATED_CLASSES` in `03_insta
 
 `memoryEpsilon`: published memory-bound work draws 0.44 to 0.48 of the board maximum uncapped (STREAM Triad at 332 to 334 W on a 700 W H100, Fig. 4a [UJENIYA-2026]; LLM decode, Fig. 8b [SPLITWISE-2024]), so caps of half the maximum and above do not slow it: Triad keeps 2.18 TB/s at every cap from 300 to 700 W [UJENIYA-2026], and L40 BabelStream Triad keeps 608 GB/s from 100 to 300 W, Fig. 5b [AFZAL-2025]. The model draws more for memory-bound work (`memoryCurve` in `CappedBoardGPUModel.naturalPower`: 0.65 of the dynamic range at full utilization), so a 70 % cap binds on it a little; 0.01 keeps that from slowing it, since 0 reads as unset (the 0.2 fallback of `ThroughputMultiplier`). Below a job's own draw the sources disagree: Triad keeps 0.995 at 0.6 of its draw, LLM decode at maximum batch keeps 0.63 at 0.62 (Fig. 9b [SPLITWISE-2024]); no experiment caps that low. No AMD family has data: the generator's defaults, 0.20 and 1.10. `memoryGamma` has no source.
 
-`main` still has the earlier values (1.50, 1.40, 1.20, 0.85, 1.10 and `memoryEpsilon` 0.15 to 0.30), and its comment names sources for them; checked against those sources on 2026-10-27:
+`main` still has the earlier values (1.50, 1.40, 1.20, 0.85, 1.10 and `memoryEpsilon` 0.15 to 0.30), and its comment names sources for them, which say:
 
 | Claim in the comment on `main` | What the source says |
 |---|---|

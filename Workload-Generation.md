@@ -2,6 +2,8 @@
 
 `workloadgen` (`simulator/cmd/workloadgen/main.go`) writes synthetic traces of AI cluster workloads: JSON Lines with one `type=workload` record per logical workload and one `type=job` record per pod. This page gives every distribution it samples, its parameters, and which of them a published study supports. The generator is a prior shaped by studies of production GPU clusters, not a fit to any trace. Code references name the symbol first, then its file (see [Home](Home) for which code); `main.go` is `simulator/cmd/workloadgen/main.go` throughout.
 
+A converter from historical datacentre traces ([#110](https://github.com/joulie-k8s/Joulie/issues/110)) would replace these assumed distributions with measured workloads.
+
 ## Which traces the experiments use
 
 Experiments 01 to 03 call `workloadgen --schema-version v2` in the default mode (`generate_canonical_seed_trace`, `experiments/02-heterogeneous-benchmark/scripts/05_sweep.py`), keep only some workload types (experiment 02: `debug_eval`, `single_gpu_training`, `cpu_preprocess`, `cpu_analytics`; `workload.allowed_workload_types`, `experiments/02-heterogeneous-benchmark/configs/benchmark-40n.yaml`), multiply the work of every job by `workload.work_scale` (`generate_canonical_seed_trace`, `05_sweep.py`) and their GPU utilisation by `gpu_util_scale` (1.45, at most 1). The v3 schema, the default of the generator, sizes work differently ([Work units](#work-units)).

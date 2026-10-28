@@ -2,6 +2,8 @@
 
 How the simulator turns a node's CPU utilisation, frequency and cap into package power and job speed, for a modelled node (standalone mode, and Kubernetes mode outside emulate mode). Emulated nodes run the governor physics of [Governors](Governors) on top of the same power functions. Each value says where the code sets it and what source supports it; a value with no source says so, and is listed on [Audit](Audit).
 
+Measuring caps on real nodes ([#106](https://github.com/joulie-k8s/Joulie/issues/106)) and node power against utilization ([#108](https://github.com/joulie-k8s/Joulie/issues/108)) would replace these assumptions with measurements.
+
 Code references name the symbol first, then its file (see [Home](Home) for which code). `modelresolve.go` is `simulator/cmd/simulator/modelresolve.go` and `nodephys.go` is `simulator/cmd/simulator/nodephys.go` throughout.
 
 ## Where the numbers come from

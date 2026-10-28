@@ -1,6 +1,6 @@
 # Audit: unsourced values and contradictions
 
-The working list of what the model holds without an official source, and of where the code or the docs disagree with a source. Every value a page of this wiki marks as assumed is listed here, with its symbol and file (see [Home](Home) for which code), so that a change can close it. Checked on 2026-10-27; the pages linked give the context.
+The working list of what the model holds without an official source, and of where the code or the docs disagree with a source. Every value a page of this wiki marks as assumed is listed here, with its symbol and file (see [Home](Home) for which code), so that a change can close it. The pages linked give the context. Issues of the milestone [Evidence-based evaluation](https://github.com/joulie-k8s/Joulie/milestone/1) would replace many of these values with measurements; the groups they cover name their issue.
 
 ## Contradictions with a source
 
@@ -54,7 +54,7 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - `node2S` scaling by sockets/2 (`applyCatalogModelDefaults`, `modelresolve.go`).
 - Peak of sockets x TDP for a CPU without a curve (`applyCatalogModelDefaults`, `modelresolve.go`).
 
-**CPU power model** ([page](CPU-Power-Model)); defaults in `defaultBaseModelFromEnv` (`modelresolve.go`) and the constants block (`modelresolve.go`)
+**CPU power model** ([page](CPU-Power-Model)); defaults in `defaultBaseModelFromEnv` (`modelresolve.go`) and the constants block (`modelresolve.go`). Measuring caps on real nodes is [#106](https://github.com/joulie-k8s/Joulie/issues/106), node power against utilization [#108](https://github.com/joulie-k8s/Joulie/issues/108).
 
 - `SocketCapMinFractionOfTDP` 0.55 (`pkg/hwinv/catalog.go`). AMD publication 58002 says only that the package power limit may be set "lower than the TDP minimum" [AMD-58002].
 - `SIM_BASE_IDLE_W` 80 W; `defaultPMaxW` 420 W; `defaultCPUSocketCapMaxW` 400 W.
@@ -71,7 +71,7 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - One time constant standing for the RAPL window, and caps met by lowering frequency (`stepNodeOnce`, `nodephys.go`; `cpuPower`, `nodephys.go`).
 - A continuous frequency scale for `intel_pstate` and `amd-pstate` nodes (`stepNodeOnce`, `nodephys.go`).
 
-**GPU power model** ([page](GPU-Power-Model)); defaults in `defaultBaseModelFromEnv` (`modelresolve.go`)
+**GPU power model** ([page](GPU-Power-Model)); defaults in `defaultBaseModelFromEnv` (`modelresolve.go`). Measuring caps on real nodes is [#106](https://github.com/joulie-k8s/Joulie/issues/106), board power against utilization [#108](https://github.com/joulie-k8s/Joulie/issues/108).
 
 - `defaultGPUMaxWattsPerGPU` 300 W (`modelresolve.go`).
 - `defaultGPUMinCapWattsPerGPU` 80 W (`modelresolve.go`), and the half-maximum fallback above.
@@ -85,7 +85,7 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - The MI300X's `idleWattsPerGpu` (the others are site measurements, not published sources); every family's `memoryGamma`; the W7900's `computeGamma` and the AMD families' `memoryEpsilon`, which take the defaults 1.0 and 0.20; the defaults 30, 1.0, 0.20, 1.10 themselves (`_GPU_PHYSICS`, `_GPU_PHYSICS_DEFAULTS`, `scripts/generate_heterogeneous_assets.py`). The H100, L40S and MI300X `computeGamma` and the NVIDIA `memoryEpsilon` are fitted to published data ([GPU power model](GPU-Power-Model#per-family-parameters)).
 - Clock model: `physics.gpu.clockBeta` 1.5, `memoryKneeFrac` 0.65, `memoryKneeGamma` 1.0, `dataPathHoldW` 10 W (0 W on H100), `gatingOffIdleW` 20 W on AMD (0 W on NVIDIA), `dataPathGamma` 0.3 (for example the `physics.gpu` keys of `simulator/pkg/hwemu/profiles/nvidia-h100-nvl-8gpu.yaml`); idle threshold 0.05 (`gpuIdleUtil`, `gpuclock.go`).
 
-**Governors** ([page](Governors))
+**Governors** ([page](Governors)). Characterising governors on real nodes is [#106](https://github.com/joulie-k8s/Joulie/issues/106), eco defaults from measured data [#116](https://github.com/joulie-k8s/Joulie/issues/116).
 
 - `DefaultCeilingPctOfMax` 80 % (`pkg/governor/types.go`), from a simulated sweep.
 - `defaultDBSSamplingUS` 2000 µs (`governor.go`).
@@ -94,7 +94,7 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - Blackwell mapped like Hopper (`chooseNvidia`, `pkg/governor/nvidia.go`).
 - Package idle 40 W of the 2x Xeon 8260 emulated profile (`physics.cpu.idlePkgW`, `simulator/pkg/hwemu/profiles/intel-xeon-2s-rapl.yaml`, marked "assumed:no public package idle figure"); its 165 W peak (`physics.cpu.maxPkgW`) is the ARK TDP [INTEL-8260].
 
-**Workload generation** ([page](Workload-Generation))
+**Workload generation** ([page](Workload-Generation)). Workloads from historical datacentre traces are [#109](https://github.com/joulie-k8s/Joulie/issues/109), [#110](https://github.com/joulie-k8s/Joulie/issues/110) and [#111](https://github.com/joulie-k8s/Joulie/issues/111).
 
 - Hourly arrival multipliers (`hourlyArrivalMultiplier`, `main.go`), the 0.05 floor (`nextArrivalOffset`, `main.go`), burst hours and probability, multiplier 2.0 and `burst-mean-jobs` 8 (`isBurstHour`, `main.go`; flags, `parseFlags`, `main.go`), dip hours, probability 0.30 and multiplier 0.08 (`isDipHour`, `main.go`). Only the daily shape follows [HELIOS-SC21].
 - Family shares (`sampleWorkloadType`, `main.go`) and classes (`classesForType`, `main.go`).
@@ -107,7 +107,7 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - CPU and memory requests (`sampleCPUPerGPU`, `main.go`; `sampleMemoryPerGPU`, `main.go`).
 - The whole diurnal mode (`diurnalRecords`, `main.go`).
 
-**Simulator time and work** ([page](Simulator-Time-and-Work))
+**Simulator time and work** ([page](Simulator-Time-and-Work)). Per-device speed for CPUs and GPUs is [#107](https://github.com/joulie-k8s/Joulie/issues/107).
 
 - Rate coefficients 0.60, 0.25, 0.15 (`cpuThrottleFactor`, `simulator/pkg/workload/rates.go`) and the 0.1 GPU floor (`Rates`, `simulator/pkg/workload/rates.go`).
 - Prefill without queueing (`shape_trace`, `experiments/02-heterogeneous-benchmark/scripts/05_sweep.py`).
