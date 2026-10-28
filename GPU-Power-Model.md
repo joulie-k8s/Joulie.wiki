@@ -144,4 +144,4 @@ The file states that every value in it is assumed and that its shape follows Kar
 
 ## What changed and by how much
 
-`simulator/CHANGES.md`, GPU rows: "Catalog corrections" (H100 SXM minimum 350 to 300 W, MI300X 350 to 400 W), "Artifact removals" (no deep idle of capped boards), "A GPU cap slows a job once", "Catalog facts reach the model" (GPU energy x2.07 on the reference scenario, as catalog maxima replaced the 300 W default), "An unknown GPU takes its labelled count", and the clock model rows, which move emulated nodes only.
+`simulator/CHANGES.md`, GPU rows: "GPU cap exponents from published data", "Catalog corrections" (H100 SXM minimum 350 to 300 W, MI300X 350 to 400 W), "Artifact removals" (no deep idle of capped boards), "A GPU cap slows a job once", "Catalog facts reach the model" (GPU energy x2.07 on the reference scenario, as catalog maxima replaced the 300 W default), "An unknown GPU takes its labelled count", and the clock model rows, which move emulated nodes only.
