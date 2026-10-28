@@ -39,7 +39,8 @@ A node whose CPU has a `node2S` curve in the catalog runs that curve instead of 
 P = curve(0) + (curve(100 x util) - curve(0)) x f^betaFreq
 ```
 
-multiplied by `1 - 0.35 x thermalThrottle` when thermal throttling is on. `curve` interpolates the 11 points of the curve **linearly** between neighbours (`interpolateCurve`), so it stays monotonic. The jobs run at the throughput multiplier `S(f, class)` below; memory and IO intensity act through `S` only, not through power. `MeasuredCurveCPUModel.
+multiplied by `1 - 0.35 x thermalThrottle` when thermal throttling is on. `curve` interpolates the 11 points of the curve **linearly** between neighbours (`interpolateCurve`), so it stays monotonic. The jobs run at the throughput multiplier `S(f, class)` below; memory and IO intensity act through `S` only, not through power.
+
 SPECpower gives power against load at full frequency, not at reduced frequency, so the frequency law is a model. `betaFreq` (`SIM_BETA_FREQ`, 1.43) is fitted to published caps on servers, and `TestBetaFreqFit` (`simulator/cmd/simulator/cpufit_test.go`) refits it from the committed rows and job mix:
 
 - **Rows.** A published pair enters when one setting (a frequency or a power limit) changes for the same application on the same nodes, the source gives the throughput ratio and the drawn power ratio, and the job spans at most 8 nodes. In: seven applications at 2.0 GHz against 2.25 GHz with turbo on 2 to 8 ARCHER2 nodes, Table 4 [JACKSON-2023], and 638.imagick_s at a 120 W RAPL limit against 150 W on one Xeon Gold 6242 [JELVANI-2025]. Out: HPL and HPCG under node caps on 64 Hawk nodes, Table 6 [PATKI-2025], and a SPEC CPU2017 pair on the EPYC 9965 whose runs differ in several settings. The 8-node threshold is a judgment: the simulator has no synchronization across nodes, which would equally rule out the 2 to 8 node runs; on one node only, imagick alone remains and `betaFreq` is 1.50.
