@@ -16,7 +16,7 @@ Five facts follow a fixed precedence: node class key, else environment variable,
 | Peak CPU power of the analytic model | `SIM_P_MAX_W`, constant `defaultPMaxW` | sockets x catalog TDP, else 420 W | sockets x TDP assumes a package draws its TDP at full load; no source states that. 420 W is assumed |
 | Socket cap maximum | `SIM_CPU_SOCKET_CAP_MAX_W`, constant `defaultCPUSocketCapMaxW` | catalog TDP, else 400 W | TDP: vendor; 400 W assumed |
 | Utilisation exponent | `SIM_ALPHA_UTIL` | 1.15 | assumed |
-| Frequency exponent | `SIM_BETA_FREQ` | 1.43, on the analytic model and on a curve | fitted to published caps (Measured curve model below); 1.35 on `main`, assumed |
+| Frequency exponent | `SIM_BETA_FREQ` | 1.43, on the analytic model and on a curve | fitted to published caps (Measured curve model below); 1.35 before v0.3.0, assumed |
 | Minimum and maximum frequency | `SIM_F_MIN_MHZ`, `SIM_F_MAX_MHZ` | 1200, 3200 MHz | assumed; not taken from any catalog CPU |
 | Lowest non-linear frequency (the knee) | `SIM_CPU_LOWEST_NONLINEAR_FREQ_MHZ` | 1800 MHz | the concept is the kernel's `lowest_nonlinear_perf` [LINUX-AMD-PSTATE]; the value is assumed |
 | Cap below which a cap is refused | `SIM_RAPL_CAP_MIN_W` | 0 W | no vendor publishes a minimum package power limit (see below) |
@@ -49,7 +49,7 @@ SPECpower gives power against load at full frequency, not at reduced frequency, 
 - **Assumptions.** `g` carries across hardware: ARCHER2's idle nodes draw "around 50% of power of a fully loaded compute node" [JACKSON-2023], against 17 % on the 9655 curve, so a frequency cut saves a smaller share of power there and its `g` leans higher than the 9655's would. The rows are Zen 2 and Cascade Lake; no clean pair exists for Zen 4, Zen 5 or recent Xeons. The cap binds on the curve's whole-server power, where a real package limit leaves the rest of the server out.
 - **Consequence.** Every value in the band gives each of experiment 01's workload types a mean `g` below 1, so a CPU cap saving energy per job on average is an input of the model, not a finding of the experiments. Single jobs can exceed 1 at the low end: at `betaFreq` 0.86 the most compute-bound `cpu_analytics` jobs reach about 1.1.
 
-Before the next release, power was the curve at `100 x util x S(f, class)`: every watt a cap saved came out of delivered throughput, and on the EPYC 9655 at experiment 01's cap `g` was 1.4 to 2.0 for every class ([Audit](Audit), row 17).
+Before v0.3.0, power was the curve at `100 x util x S(f, class)`: every watt a cap saved came out of delivered throughput, and on the EPYC 9655 at experiment 01's cap `g` was 1.4 to 2.0 for every class ([Audit before v0.3.0-rc0](https://github.com/joulie-k8s/Joulie/wiki/Audit/c0b12b0c26e0c28e0af66b9fae2aa178533c2880), item 17).
 
 ## Analytic model
 

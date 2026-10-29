@@ -4,39 +4,18 @@ The working list of what the model holds without an official source, and of wher
 
 ## Contradictions with a source
 
-None open in the next release. The ones `main` still has and the next release fixes are listed under "Fixed in the next release".
+None open.
 
 ## Docs or code that disagree with the code
 
 | # | One side | The other side |
 |---|---|---|
 | 12 | `SIM_GPU_MEMORY_GAMMA` default 1.2 (`defaultBaseModelFromEnv`, `simulator/cmd/simulator/modelresolve.go`) | 1.1 as the model's fallback (`CappedBoardGPUModel.ThroughputMultiplier`, `simulator/pkg/phys/model.go`) and 1.10 as the generator's default (`_GPU_PHYSICS_DEFAULTS`, `scripts/generate_heterogeneous_assets.py`). |
-| 14 | Legacy class idle per board (`_GPU_PHYSICS`, `scripts/generate_heterogeneous_assets.py`): H100 NVL 60, H100 SXM 100, L40S 35, W7900 25 W | The emulated profiles' measured `physics.gpu.idleW`: 58.6 W (`nvidia-h100-nvl-8gpu.yaml`), 69.6 W (`nvidia-h100-sxm-4gpu.yaml`), 36.3 W (`nvidia-l40s-4gpu.yaml`), 10.8 W (`amd-radeon-pro-w7900-4gpu.yaml`), under `simulator/pkg/hwemu/profiles/`. |
+| 14 | The example classes the simulator README points to (`simulator/config/node-classes.yaml`): L40S 30 W and W7900 25 W idle per board (`idleWattsPerGpu`) | The emulated profiles' measured `physics.gpu.idleW`: 36.3 W (`nvidia-l40s-4gpu.yaml`) and 10.8 W (`amd-radeon-pro-w7900-4gpu.yaml`), under `simulator/pkg/hwemu/profiles/`, which the generated classes take (`_GPU_PHYSICS`, `scripts/generate_heterogeneous_assets.py`). |
 
-## Fixed in the next release, still on main
+## Fixed in v0.3.0-rc0
 
-The next release, whose model these pages describe (see [Home](Home)), fixes these; `main` at `e451eab8` still has them.
-
-| # | Where (symbol, path) | What `main` says | What the source says |
-|---|---|---|---|
-| 1 | comment above `NVIDIA_H100_NVL.official.minBoardPowerW`, `pkg/hwinv/assets/hardware.yaml` | "No public minimum for the NVL; 200 W is the H100 PCIe product brief's minimum" | The H100 NVL brief PB-11773-001_v01, Table 1, gives a 200 W minimum itself [NV-H100NVL-PB]. The value is right, the comment is not. |
-| 17 | `MeasuredCurveCPUModel.Power` and `ThroughputMultiplier` (`simulator/pkg/phys/model.go`), `cpuPower` (`simulator/cmd/simulator/nodephys.go`) | `main`: a capped CPU on a SPECpower curve draws the curve at load x S(f), so a power cut comes out of delivered throughput: at experiment 01's eco cap the EPYC 9655 gives throughput ratio = (power ratio)^g with g 1.4 to 2.0, and memory-bound work the same g as compute-bound | A frequency cap on seven applications on 2 to 8 nodes, Table 4 [JACKSON-2023], and a 120 W RAPL limit on one node [JELVANI-2025] give g 0.29 to 0.78; the sources do not classify these applications. On 64 nodes, node caps give HPCG 0.24 to 0.32 and HPL 1.85 to 2.52, Table 6 [PATKI-2025]. All older families (Zen 2, Cascade Lake), no clean Zen 4 or Zen 5 data. The next release reads the curve at the utilization and scales its dynamic part by `f^betaFreq`, fitted to these rows ([CPU power model](CPU-Power-Model#measured-curve-model)) |
-| 2 | comment above `_GPU_PHYSICS`, `scripts/generate_heterogeneous_assets.py` | H100 NVL "~450-480W board idle / 8 GPUs", "~480W strap" | PB-11773 has 450 W, 600 W and 300 W strap modes and no idle figure [NV-H100NVL-PB]. |
-| 3 | same comment, `scripts/generate_heterogeneous_assets.py` | "L40S: NVIDIA specifies 30W idle board power" | PB-11470-001_v02 gives no idle figure [NV-L40S-PB]. |
-| 4 | same comment, `scripts/generate_heterogeneous_assets.py` | "MI300X: AMD datasheet shows 700-750W TBP" | The data sheet gives 750 W [AMD-MI300X-DS]. |
-| 5 | same comment, `scripts/generate_heterogeneous_assets.py` | "Characterizing Power Management Opportunities on DGX H100 (NeurIPS'23 Systems Workshop): H100 compute throughput drops ~30% at 80% power cap" | The paper is Patel et al., "Characterizing Power Management Opportunities for LLMs in the Cloud", ASPLOS 2024; it measures DGX A100 servers, mentions H100 only as future hardware, and the figure was not found in it [PATEL-2024]. |
-| 6 | `gpu_min_cap_watts` of the MI300X row (and of the H100 SXM row, 350 W against the catalog's 300 W), `experiments/02-heterogeneous-benchmark/configs/cluster-nodes.yaml` | 350 W, which as a class key overrides the catalog's 400 W | MI300X limits below 400 W "were not reliably enforced and the GPUs drew more power than configured" [MAYR-2026]. The same file sets the H100 SXM minimum at 350 W (`gpu_min_cap_watts`) against the catalog's 300 W. `simulator/CHANGES.md`, row "Standalone runs hwemu profiles", says "the inventories' GPU cap ranges equal the catalog's", which these two lines contradict. |
-| 7 | website `docs/hardware/hardware-modeling.md`, reference R11 | Xeon Gold 6530 at ARK SKU 236251 | That URL redirects to Intel's 404 page; the product is SKU 237249 [INTEL-6530]. |
-| 8 | website `docs/hardware/hardware-modeling.md`, reference R27 | `https://docs.nvidia.com/deploy/nvml-api/group__nvmlDeviceQueries.html` | Returns 404; the page is under `/deploy/nvml-api/api/` [NVML]. |
-
-| # | One side, on `main` | The other side |
-|---|---|---|
-| 13 | `SocketCapMinFractionOfTDP = 0.55` (`pkg/hwinv/catalog.go`) | `computeAbsoluteCPUCap` repeats `0.55` as a literal (`cmd/controller-manager/main.go`). |
-| 15 | Fallback per-socket TDP of a CPU missing from the catalog (the value stays assumed, see below): on `main` the block comment says "a conservative 10W/core heuristic" (`enrichHardwareFromCatalog`, `cmd/controller-manager/twinstate.go`) | The code computes `coresPerSocket * 5.0`, with the inline comment `// ~5W/core TDP` (the same on `main`); neither figure has a source. |
-| 9 | Website hardware page: SPECpower curves "are interpolated with a monotone spline" | Linear interpolation (`interpolateCurve`, `simulator/pkg/phys/model.go`). |
-| 10 | Website hardware page: GPU natural power `idle + dyn x util` (compute) and `idle + dyn x 0.65 x sqrt(util)` (memory) | `idle + dyn x u^1.02` and `idle + dyn x (0.35 sqrt(u) + 0.30 u)` (`naturalPower`, `simulator/pkg/phys/model.go`). |
-| 11 | Catalog `proxyFrom` entries (9534, 9375F, Xeon Gold 6530) read as proxy curves | No proxy curve is built; `proxyFrom` is a telemetry label (`applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go`). `XEON_GEN5_GENERIC` is not a catalog entry. |
-| 16 | The installers of experiments 02 and 03 (`03_install_components.sh`) default `GENERATED_CLASSES` to `experiments/kwok-cluster/manifests/10-node-classes.yaml`, the H100 NVL row alone; `30_run_overnight.sh` passes the experiment's generated classes, `20_run_benchmark.sh` and `05_sweep.py` do not | The 02 README's per-family table: in Kubernetes mode the H100 SXM, L40S, MI300X and W7900 ran with `computeGamma` 1, `memoryEpsilon` 0.2, `memoryGamma` 1.2 and 30 W idle per GPU, the simulator defaults (`sim_debug_nodes.json` of a 2026-10-27 run started with `20_run_benchmark.sh`); which launcher produced the published 02 and 03 runs on `main` is not recorded; experiment 01 passes it |
+[PR #105](https://github.com/joulie-k8s/Joulie/pull/105), released in v0.3.0-rc0, fixed items 1 to 11, 13 and 15 to 17 of this list, and the class idle values of item 14 in `_GPU_PHYSICS`; [the page before that release](https://github.com/joulie-k8s/Joulie/wiki/Audit/c0b12b0c26e0c28e0af66b9fae2aa178533c2880) keeps their text.
 
 ## Measured curves whose tuning differs from a default node
 

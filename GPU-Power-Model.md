@@ -65,7 +65,7 @@ The node's GPU utilisation is spread over its boards, not averaged: `ceil(u_avg 
 
 `idleWattsPerGpu` is the idle draw measured on real nodes (the table below), except the MI300X's 120 W, which no measurement or document gives.
 
-The experiments' installers load these classes (`GENERATED_CLASSES` in `03_install_components.sh`), and every run fails its gate when a GPU node's model in the simulator differs from its class (`class_failures`, `04_run_one.py`); on `main` the installers of experiments 02 and 03 loaded `experiments/kwok-cluster/manifests/10-node-classes.yaml`, the H100 NVL row alone, and every other family ran on the simulator defaults ([Audit](Audit), row 16).
+The experiments' installers load these classes (`GENERATED_CLASSES` in `03_install_components.sh`), and every run fails its gate when a GPU node's model in the simulator differs from its class (`class_failures`, `04_run_one.py`). Before v0.3.0 the installers of experiments 02 and 03 loaded `experiments/kwok-cluster/manifests/10-node-classes.yaml`, the H100 NVL row alone, and every other family ran on the simulator defaults ([Audit before v0.3.0-rc0](https://github.com/joulie-k8s/Joulie/wiki/Audit/c0b12b0c26e0c28e0af66b9fae2aa178533c2880), item 16).
 
 `computeGamma` is fitted to published throughput of one system at two or more power limits: per point `ln(throughput ratio) / ln(cap / reference power)`, over points a least-squares fit through the origin in log space. A family without such data takes the generator's defaults (`_GPU_PHYSICS_DEFAULTS`, the last row), as a product missing from `_GPU_PHYSICS` does; for `memoryGamma` they differ from the simulator's fallback for a GPU with no class, 1.2 ([Audit](Audit), row 12). The model divides the cap by the power the job draws uncapped; the fits divide it by the board maximum or by the measured uncapped draw, which agree for work that draws the board maximum. Checked on 2026-10-27 by one research pass per family and a second that downloaded every source again and recomputed every fit.
 
@@ -79,9 +79,9 @@ The experiments' installers load these classes (`GENERATED_CLASSES` in `03_insta
 
 `memoryEpsilon`: published memory-bound work draws 0.44 to 0.48 of the board maximum uncapped (STREAM Triad at 332 to 334 W on a 700 W H100, Fig. 4a [UJENIYA-2026]; LLM decode, Fig. 8b [SPLITWISE-2024]), so caps of half the maximum and above do not slow it: Triad keeps 2.18 TB/s at every cap from 300 to 700 W [UJENIYA-2026], and L40 BabelStream Triad keeps 608 GB/s from 100 to 300 W, Fig. 5b [AFZAL-2025]. The model draws more for memory-bound work (`memoryCurve` in `CappedBoardGPUModel.naturalPower`: 0.65 of the dynamic range at full utilization), so a 70 % cap binds on it a little; 0.01 keeps that from slowing it, since 0 reads as unset (the 0.2 fallback of `ThroughputMultiplier`). Below a job's own draw the sources disagree: Triad keeps 0.995 at 0.6 of its draw, LLM decode at maximum batch keeps 0.63 at 0.62 (Fig. 9b [SPLITWISE-2024]); no experiment caps that low. No AMD family has data: the generator's defaults, 0.20 and 1.10. `memoryGamma` has no source.
 
-`main` still has the earlier values (1.50, 1.40, 1.20, 0.85, 1.10 and `memoryEpsilon` 0.15 to 0.30), and its comment names sources for them, which say:
+Before v0.3.0 the classes had earlier values (1.50, 1.40, 1.20, 0.85, 1.10 and `memoryEpsilon` 0.15 to 0.30), and the generator's comment named sources for them, which say:
 
-| Claim in the comment on `main` | What the source says |
+| Claim in the comment before v0.3.0 | What the source says |
 |---|---|
 | H100 NVL: "~450-480W board idle / 8 GPUs", "board TBP 400W max, ~480W strap" | The NVL product brief PB-11773-001_v01 gives 400 W maximum with the 16-pin cable strapped for 450 W or 600 W, and 310 W maximum strapped for 300 W; it has no 480 W strap and no idle figure [NV-H100NVL-PB]. **No source for 60 W.** |
 | H100 SXM: "~800W board idle / 8 GPUs ≈ 100W/GPU (MLCommons MLPerf Training v4.1 power submissions)" | Not found. **No source for 100 W.** |
@@ -94,7 +94,7 @@ The experiments' installers load these classes (`GENERATED_CLASSES` in `03_insta
 
 The idle measurements: the emulated profiles record idle readings of real nodes, taken read-only in 2026-10, as their `physics.gpu.idleW`, and the classes above take them:
 
-| Profile (key) | Measured idle per board | Class value on `main` |
+| Profile (key) | Measured idle per board | Class value before v0.3.0 |
 |---|---|---|
 | H100 NVL (`physics.gpu.idleW`, `nvidia-h100-nvl-8gpu.yaml`) | 58.6 W | 60 W |
 | H100 SXM (`physics.gpu.idleW`, `nvidia-h100-sxm-4gpu.yaml`) | 69.6 W | 100 W |

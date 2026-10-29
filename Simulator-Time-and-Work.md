@@ -44,8 +44,6 @@ The 100 ms substep stays below the shortest default time constant, the 150 ms GP
 
 ## Starting at regime: prefill, window and measurement
 
-This section describes the next release; `main` has none of it (see [Home](Home)).
-
 Experiments 01 to 03 measure the cluster after its ramp-up and before its drain. `shape_trace` (`experiments/02-heterogeneous-benchmark/scripts/05_sweep.py`) rewrites the trace before a run:
 
 1. **Prefill** (`workload.prefill_sec`, 1500 s): the trace is read as if it had already run that long without queueing. A job submitted at offset `t < 1500` is submitted at once, with the work it would have done in `1500 - t` seconds removed (`cores x base` CPU units and `max(0.1, GPUs) x base` GPU units per second); a job that would have finished is dropped.
