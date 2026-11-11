@@ -4,6 +4,8 @@ The hardware catalog is `pkg/hwinv/assets/hardware.yaml`. It is embedded in the 
 
 Code references name the symbol first (function, constant or YAML key), then its file (see [Home](Home) for which code).
 
+`HARDWARE_CATALOG_PATH` (or `SIM_HARDWARE_CATALOG_PATH` for the simulator) names a file that replaces the embedded copy. The experiments read the embedded copy too, so a model their inventories name needs an entry, with an alias for each spelling the simulator sees (the raw name and its label-safe form); otherwise the node falls back to the generic model ([Hardware model limitations](Hardware-Model-Limitations#hardware-not-in-the-catalog)).
+
 How the simulator uses these values is on [CPU power model](CPU-Power-Model) and [GPU power model](GPU-Power-Model). Values the code holds without a source are collected on [Audit](Audit).
 
 ## Provenance labels
@@ -42,7 +44,7 @@ Notes:
 
 ### Measured node curves (SPECpower_ssj2008)
 
-Three entries carry a `node2S` curve: the average active power of a two-socket server at each target load of a published SPECpower_ssj2008 result. Each result's overall ssj_ops/watt is given next to its figures, as the website's hardware page says SPEC's fair use rules require.
+Three entries carry a `node2S` curve: the average active power of a two-socket server at each target load of a published SPECpower_ssj2008 result. Each result's overall ssj_ops/watt is given next to its figures, taken to be what SPEC's fair use rules require of any figure taken from a result (the rules themselves were not read for this wiki, see [Sources](Sources#spec-results)).
 
 | Load | 2x EPYC 9654, result 01203 [SPEC-01203] | 2x EPYC 9655, result 01457 [SPEC-01457] | 2x EPYC 9965, result 01522 [SPEC-01522] |
 |---|---|---|---|
@@ -69,6 +71,8 @@ Every value in the table matches the full disclosure of its result (read 2026-10
 - **01522 (9965)**: BIOS CPU maximum frequency 2300 MHz (the part boosts to 3.7 GHz), DfPstate 2, NPS4, DDR5200, PCIe at Gen1; Windows Power Saver plan with `PERFEPP 0`.
 
 So each curve describes a server tuned for the SPECpower metric. A node boosting to its full clock draws more at full load than these curves say; how much is not published for these parts.
+
+The emulated 2x EPYC 9654 profiles, `amd-epyc-2s-energy-only` and `amd-instinct-mi300x-8gpu` (`simulator/pkg/hwemu/profiles/`), run the 01203 curve too (`physics.cpu.model: catalog-curve`), split over their two packages. The catalog names `AMD_EPYC_9655` as the `proxyFrom` family of the EPYC 9375F, but no 9375F node runs the 9655 curve (see Provenance labels above).
 
 A `node2S` curve on a node with another socket count is scaled, idle included, by sockets/2 (`applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go`). No published curve of a one-socket node of these CPUs exists to check that scaling against; it is an assumption.
 
@@ -111,7 +115,7 @@ Notes:
 | Agent | per-socket CPU cap range for a node capped over HTTP without RAPL files | `SocketCapMinFractionOfTDP` and `SocketCapRangeW`, `pkg/hwinv/catalog.go`; `NodeCPUCapRangeW`, `pkg/hwinv/catalog.go` |
 | Controller manager | CPU cap clamp per node: sockets x TDP down to 0.55 x that | `computeAbsoluteCPUCap`, `cmd/controller-manager/main.go` |
 | Controller manager (twin) | per-socket CPU cap range for the capped budget (`SocketCapRangeW`) when the node reports none; 5 W per core when the CPU is not in the catalog either | `enrichHardwareFromCatalog`, `cmd/controller-manager/twinstate.go` |
-| Controller manager | GPU cap range when the node reports none | `minBoardPowerW`, `maxBoardPowerW` |
+| Controller manager | GPU cap range when the node reports none: the NodeTwin's GPU cap range starts at `minBoardPowerW`, and a percent cap turned into watts is raised to it | `minBoardPowerW`, `maxBoardPowerW` |
 | Simulator | GPU maximum and minimum per board, CPU socket cap maximum, analytic peak sockets x TDP, `node2S` curve; in standalone mode, the full CPU cap range of a CPU-only node with no profile (`NodeCPUCapRangeW`, `simulator/cmd/simulator/standalone.go`) | `applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go` |
 
 The precedence in the simulator is: node class key, then environment variable, then catalog, then built-in constant ([CPU power model](CPU-Power-Model#where-the-numbers-come-from)).

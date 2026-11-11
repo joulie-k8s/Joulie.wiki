@@ -22,6 +22,8 @@ Set in `defaultBaseModelFromEnv` (`modelresolve.go`), with the catalog filling t
 | Telemetry averaging window | `SIM_GPU_TELEMETRY_WINDOW_MS` | 1000 ms | NVML, see [Telemetry](#telemetry) |
 | Ambient, thermal time constant, watts per degree | `SIM_GPU_AMBIENT_TEMP_C`, `SIM_GPU_THERMAL_TAU_MS`, `SIM_GPU_WATTS_PER_DELTA_C` | 24 °C, 2500 ms, 12 W/°C | assumed |
 
+The former `gpu.powerModel` parameters (`alphaUtil`, `betaCap`) are removed: no equation read them.
+
 ## The capped board model
 
 `CappedBoardGPUModel` (`model.go`). With `dyn = maxW - idleW` and `u` the device utilisation, `naturalPower` (`model.go`) and `Power` (`model.go`) give:
@@ -116,25 +118,47 @@ The exported GPU power is a first-order average with time constant `SIM_GPU_TELE
 
 ## Temperature
 
-Each board heads for `ambient + P / wattsPerDeltaC` (`stepNodeOnce`, `nodephys.go`); a 750 W board drawing 720 W heads for 24 + 720 / 12 = 84 °C. Throttling is off by default (both thresholds 0). The constants are not calibrated against any board.
+Each board heads for `ambient + P / wattsPerDeltaC` (`stepNodeOnce`, `nodephys.go`); a 750 W board running compute-bound work draws about 720 W and heads for 24 + 720 / 12 = 84 °C, above the former 82 °C default start. The constants are not calibrated against any board.
+
+Throttling is off by default: `gpu.thermalThrottleStartC` and `gpu.thermalThrottleFullC` (`SIM_GPU_THERMAL_THROTTLE_START_C`, `SIM_GPU_THERMAL_THROTTLE_FULL_C`) are 0. The rules follow the CPU's ([CPU power model](CPU-Power-Model#telemetry-and-temperature)):
+
+- As environment variables one is enough, and the other takes its former default (82 °C start, 92 °C full).
+- As node class keys, a threshold the class leaves unset comes from the base profile. A class full threshold alone throttles linearly from 0 °C: an idle 30 W board at 26.5 °C has a fraction of 26.5 / 92 = 0.29 with `gpu.thermalThrottleFullC: 92`. A class start threshold alone is rejected only for a profile with GPUs, because validation checks the GPU keys only when `gpu.count` is above 0: a class whose profile ends up with GPUs, from its own `gpu.count` or from `SIM_GPU_COUNT`, makes every class in `SIM_NODE_CLASS_CONFIG` ignored. With no GPU count the start threshold is accepted and throttling stays off.
+
+With both thresholds set, the fraction rises linearly between them and scales down the throughput a board reports (the GPU `perfMultiplier` of the telemetry response) when its cap binds. A board below its cap keeps its full throughput whatever its temperature, because the throughput model returns 1 before it applies the thermal factor. Job progress does not use the GPU fraction yet: the workload engine passes the node's CPU throttle fraction to the GPU throughput model, so GPU thresholds alone never slow a GPU job, and CPU thresholds slow the GPU jobs whose cap binds.
 
 ## The clock model of emulated nodes
 
-An emulated node adds governor clocks to the capped board model (`gpuclock.go`). The cap implies a compute clock, `(cap / P_natural)^computeGamma`; the GPU runs at the lower of that clock and the governor's. Below the cap-implied clock the dynamic power scales as `(clock / cap clock)^clockBeta`, never above the uncapped power at the governor's clock (`GPUPowerWithClock`, `gpuclock.go`). Memory-bound work keeps its speed above `memoryKneeFrac` of the maximum clock and slows below it (`GPUThroughputWithClock`, `gpuclock.go`).
+An emulated node adds governor clocks to the capped board model (`gpuclock.go`). The AMD and NVIDIA lanes of the emulator keep each GPU's clock state: the compute ceiling a level, an overdrive range or an `-lgc` lock sets, the data-path level (AMD fclk, socclk and uclk, NVIDIA memory clock) and whether idle gating is off (AMD `profile_*` levels). The physics turns it into power and speed through one clock scale shared with the cap (`GPUPowerWithClock`, `GPUThroughputWithClock`, `gpuclock.go`).
 
-The file states that every value in it is assumed and that its shape follows Karimi et al. Table III(a) [KARIMI-2024]: compute-bound runtime grows as the clock falls, a memory-bandwidth benchmark stays flat. The parameters, as the profiles set them (for example the `physics.gpu` keys of `nvidia-h100-nvl-8gpu.yaml`):
+The cap and the governor are two limits on one clock. The cap implies a compute clock, `(cap / P_natural)^computeGamma`; the GPU runs at the lower of that clock and the governor's, never at their product. Lowering either limit never raises the power or the throughput of any workload class.
 
-| Parameter (profile key) | Value | Source |
-|---|---|---|
-| `physics.gpu.clockBeta` | 1.5 | assumed: "dynamic power falls faster than the compute clock, as the voltage falls with it" |
-| `physics.gpu.memoryKneeFrac` | 0.65 | assumed. In [KARIMI-2024] the memory-bandwidth benchmark is flat down to 700 of 1700 MHz (0.41), the lowest clock tested |
-| `physics.gpu.memoryKneeGamma` | 1.0 | assumed |
-| `physics.gpu.dataPathHoldW` | 10 W; 0 W on H100 | assumed |
-| `physics.gpu.gatingOffIdleW` | 20 W on AMD, 0 W on NVIDIA | assumed |
-| `physics.gpu.dataPathGamma` | 0.3 | assumed |
-| idle threshold, `gpuIdleUtil` (`gpuclock.go`) | utilisation 0.05 | assumed |
+- Below the clock the cap allows, dynamic power scales with `(f_c / f_c,max)^clockBeta`; compute-bound work runs at `f_c / f_c,max`, and memory-bound work keeps its speed above `memoryKneeFrac` of the maximum clock and slows as `(f_c / knee)^memoryKneeGamma` below it. A data path forced to its lowest level costs memory-bound work `dataPathGamma` of its speed. On NVIDIA the scale is taken against the sustained maximum, so a lock above it changes nothing.
+- An idle GPU (utilization below 0.05) draws `dataPathHoldW` more while its data path is at its maximum, and `gatingOffIdleW` more with idle gating off. Under `auto` the data path rises while the GPU's own memory-active work runs and holds `autoHoldS` after it; the GPU's own work always meets it raised.
+- Power is never more than the governor's clock draws without a cap, `idle + (P_natural - idle) x (f_c / f_c,max)^clockBeta`. The two exponents describe one clock when `computeGamma x clockBeta x (1 - idle / max)` is at most 1: then this bound never binds, a lock at the cap-implied clock draws the cap, and a lock above it changes nothing. Beyond that the board's cap response would draw more at a clock than the clock curve does, and this bound decides, so a cap never raises the power of a locked GPU.
+- The memory share of the throughput is the lower of two limits, the capped board's memory scale and the memory knee at the governor's clock; the compute share is the run clock.
+- At the maximum clock, with the data path at its maximum and gating on, power and speed are those of the capped board model above.
+
+### Peer transfers
+
+GPU to GPU copies of a load share each receiver's `gpus.transfer.peerLinkGBps`; the emulator's state counts the bytes each GPU received and sent. Copies from a NIC or from host memory, and copies to the host, take their demand. A family can have a receiver gate (`gpus.transfer.receiverGate`), which bounds inbound copies by the receiver's data-path state: a receiver forced to its lowest level, or idle under `auto`, lets through only a fraction of the link, in total over all its sources, whatever the sources do. It is off in every builtin profile; `hwemu.Options.ReceiverGate` (`simulator/pkg/hwemu`) can force it on or off, and `SIM_GPU_RECEIVER_GATE` selects it in the simulator.
+
+The file states that every value in it is assumed and that its shape follows Karimi et al. Table III(a) [KARIMI-2024]: compute-bound runtime grows as the clock falls, a memory-bandwidth benchmark stays flat. The parameters, as the profiles set them (for example the `physics.gpu` keys of `nvidia-h100-nvl-8gpu.yaml`), with the range experiments should sweep before trusting the sign of an effect:
+
+| Parameter (profile key) | Value | Source | Sweep |
+|---|---|---|---|
+| `physics.gpu.clockBeta` | 1.5 | assumed: "dynamic power falls faster than the compute clock, as the voltage falls with it" | 1.0 to 2.5 |
+| `physics.gpu.memoryKneeFrac` | 0.65 | assumed. In [KARIMI-2024] the memory-bandwidth benchmark is flat down to 700 of 1700 MHz (0.41), the lowest clock tested | 0.4 to 0.87 |
+| `physics.gpu.memoryKneeGamma` | 1.0 | assumed | |
+| `physics.gpu.dataPathHoldW` | 10 W; 0 W on H100, whose HBM runs at one clock at idle | assumed | 1 to 50 W |
+| `physics.gpu.gatingOffIdleW` | 20 W on AMD, 0 W on NVIDIA, where no preset turns gating off | assumed | 5 to 50 W |
+| `physics.gpu.dataPathGamma` | 0.3 | assumed | |
+| idle threshold, `gpuIdleUtil` (`gpuclock.go`) | utilisation 0.05 | assumed | |
 
 ## Vendor interfaces the agent uses
+
+The commands and files of each backend, and how shared and partitioned GPUs are counted, are on [GPU sharing and backends](GPU-Sharing-and-Backends).
+
 
 | Vendor | Cap | What the vendor documents |
 |---|---|---|

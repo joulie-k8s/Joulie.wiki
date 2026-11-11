@@ -24,7 +24,7 @@ Every source cited on this wiki, by the key the pages use. [Home](Home) says whi
 | SPEC-01457 | SPECpower_ssj2008 result 01457, Lenovo ThinkSystem SR645 V3, 2x AMD EPYC 9655, <https://www.spec.org/power_ssj2008/results/res2024q4/power_ssj2008-20240923-01457.txt> | 2026-10-27, full disclosure |
 | SPEC-01522 | SPECpower_ssj2008 result 01522, ASUSTeK RS720A-E13-RS8U, 2x AMD EPYC 9965, <https://www.spec.org/power_ssj2008/results/res2025q2/power_ssj2008-20250407-01522.txt> | 2026-10-27, full disclosure |
 
-The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) gives each result's overall ssj_ops/watt next to the figures taken from it, as the website's hardware page says SPEC requires; SPEC's fair use rules themselves were not read for this wiki.
+The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) gives each result's overall ssj_ops/watt next to the figures taken from it, taken to be what SPEC requires; SPEC's fair use rules themselves were not read for this wiki. The results index is <https://www.spec.org/power_ssj2008/results/>, and each result's HTML page (for example <https://www.spec.org/power_ssj2008/results/res2022q4/power_ssj2008-20221204-01203.html>) links its full disclosure.
 
 ## Vendor specifications: GPUs
 
@@ -89,6 +89,47 @@ The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) 
 | 80PLUS-PROGRAM | CLEAResult, 80 PLUS program details, <https://www.clearesult.com/80plus/program-details> | 2026-10-27 |
 | 80PLUS-RATINGS | CLEAResult, "What do the different PSU (power supply units) ratings mean?", <https://www.clearesult.com/80plus/80plus-psu-ratings-explained> | 2026-10-27, the requirement grids |
 
+## Related work, not yet read
+
+[Related work](Related-Work) cites these. The citations were carried over from the website's Energy-Aware Scheduling page and have not been read for this wiki; no number on any page rests on them.
+
+| Key | Source | Read |
+|---|---|---|
+| KEPLER-ICPE23 | M. Amaral et al. "Kepler: A Framework for Energy-Efficient Kubernetes Clusters", ACM/SPEC ICPE 2023 | not read |
+| RAPL-2010 | H. David, E. Gorbatov, U. R. Hanebutte, R. Khanna, C. Le. "RAPL: Memory Power Estimation and Capping", 2010; the website gave the venue as ISCA, not checked | not read |
+| DAYARATHNA-2016 | M. Dayarathna, Y. Wen, R. Fan. "Data Center Energy Consumption Modeling: A Survey", IEEE Communications Surveys & Tutorials 18(1):732-794, 2016 | not read |
+| BARROSO-2007 | L. A. Barroso, U. Holzle. "The Case for Energy-Proportional Computing", IEEE Computer 40(12):33-37, 2007 | not read |
+| FAN-2007 | X. Fan, W.-D. Weber, L. A. Barroso. "Power Provisioning for a Warehouse-Sized Computer", ISCA 2007 | not read |
+| PATEL-2003 | C. D. Patel, C. E. Bash, R. Sharma. "Thermal Considerations in Cooling Large Scale High Compute Density Data Centers", HPCA 2003 per the website, not checked | not read |
+| BURNS-2016 | B. Burns, B. Grant, D. Oppenheimer, E. Brewer, J. Wilkes. "Borg, Omega, and Kubernetes", ACM Queue 14(1), 2016 | not read |
+
 ## Sources the website cites that this wiki did not check
 
-The website's hardware page also lists the Zeus paper (NSDI 2023), "GROMACS Unplugged" (arXiv 2510.06902), "Part-time Power Measurements on GPUs" (arXiv 2502.16242), the Roofline paper (CACM 2009), Ostapenco et al. on RAPL capping (ICA3PP 2024) and Zhao et al., "Sustainable Supercomputing for AI: GPU Power Capping at HPC Scale" (arXiv 2402.18593). No number on this wiki rests on them; they were not read for it.
+The website's hardware pages listed these references, numbered R1 to R29. A reference that is the same document as a source above names its key; the others were not read for this wiki, and no number on it rests on them.
+
+| Website key | Source | Same as |
+|---|---|---|
+| R1 | NVIDIA H100 NVL product brief, <https://www.nvidia.com/content/dam/en-zz/Solutions/Data-Center/h100/PB-11773-001_v01.pdf> | NV-H100NVL-PB |
+| R2 | NVIDIA H100 product page, <https://www.nvidia.com/en-us/data-center/h100/> | NV-H100 |
+| R3 | NVIDIA L40S product page, <https://www.nvidia.com/en-us/data-center/l40s/> | |
+| R4 | AMD Instinct MI300X data sheet, <https://www.amd.com/content/dam/amd/en/documents/instinct-tech-docs/data-sheets/amd-instinct-mi300x-data-sheet.pdf> | AMD-MI300X-DS |
+| R5 | AMD Radeon PRO W7900 product page, <https://www.amd.com/en/products/graphics/workstations/radeon-pro/w7900.html> | AMD-W7900 |
+| R6 to R10 | AMD EPYC 9654, 9534, 9965, 9375F and 9655 product pages | AMD-9654, AMD-9534, AMD-9965, AMD-9375F, AMD-9655 (the website linked the 9005 pages under `5th-generation-epyc/`) |
+| R11 | Intel Xeon Gold 6530 specifications, Intel ARK | INTEL-6530 |
+| R12, R13 | Linux `amd-pstate` and `intel_pstate` documentation | LINUX-AMD-PSTATE, LINUX-INTEL-PSTATE |
+| R14 | NVML API reference, device commands, <https://docs.nvidia.com/deploy/nvml-api/group__nvmlDeviceCommands.html> | |
+| R15 | ROCm SMI power-control documentation, <https://rocm.docs.amd.com/projects/rocm_smi_lib/en/docs-6.1.2/doxygen/html/group__PowerCont.html> | |
+| R16 | AMD EPYC 9004/8004 CPU Power Management white paper, <https://www.amd.com/content/dam/amd/en/documents/products/processors/server/epyc/epyc-8004-and-9004-series-cpu-power-management-white-paper.pdf> | |
+| R17 | Linux `powercap` framework documentation | LINUX-POWERCAP |
+| R18 to R20 | SPECpower results 01203, 01457 and 01522 (HTML pages) | SPEC-01203, SPEC-01457, SPEC-01522 |
+| R21 | SPECpower_ssj2008 results index, <https://www.spec.org/power_ssj2008/results/> | |
+| R22 | Zeus: Understanding and Optimizing GPU Energy Consumption of DNN Training, NSDI 2023, <https://www.usenix.org/system/files/nsdi23-you.pdf> | |
+| R23 | MI300X power-cap study, <https://arxiv.org/html/2601.12241v1>, cited by the website for cap settling and slowdown | JIANG-2026 |
+| R24 | "GROMACS Unplugged: How Power Capping and Frequency Shapes Performance on GPUs", <https://arxiv.org/pdf/2510.06902> | AFZAL-2025 |
+| R25 | "Part-time Power Measurements on GPUs", sampling caveats for `nvidia-smi`-style telemetry, <https://arxiv.org/abs/2502.16242> | |
+| R26 | Roofline: an insightful visual performance model for multicore architectures, CACM 2009, <https://dl.acm.org/doi/10.1145/1498765.1498785> | |
+| R27 | NVML API reference, energy-consumption function semantics, <https://docs.nvidia.com/deploy/nvml-api/api/group__nvmlDeviceQueries.html> | NVML |
+| R28 | Vladimir Ostapenco, Laurent Lefevre, Anne-Cecile Orgerie, Benjamin Fichel. "Exploring RAPL as a Power Capping Leverage for Power-Constrained Infrastructures", ICA3PP 2024, <https://perso.ens-lyon.fr/laurent.lefevre/pdf/ICA3PP2024_Ostapenco_Lefevre.pdf> | |
+| R29 | Dan Zhao, Siddharth Samsi, Joseph McDonald, Baolin Li, David Bestor, Michael Jones, Devesh Tiwari, Vijay Gadepally. "Sustainable Supercomputing for AI: GPU Power Capping at HPC Scale", arXiv 2402.18593, 2024, **preprint**, <https://arxiv.org/abs/2402.18593> | |
+
+The website's hardware page also named FinGraV, a device-level GPU power measurement study, without a reference or a link ([Audit](Audit)). The website gave the MI300X minimum cap's study as arXiv 2603.16164v1; this wiki read v2 (MAYR-2026).

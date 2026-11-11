@@ -12,10 +12,24 @@ None open.
 |---|---|---|
 | 12 | `SIM_GPU_MEMORY_GAMMA` default 1.2 (`defaultBaseModelFromEnv`, `simulator/cmd/simulator/modelresolve.go`) | 1.1 as the model's fallback (`CappedBoardGPUModel.ThroughputMultiplier`, `simulator/pkg/phys/model.go`) and 1.10 as the generator's default (`_GPU_PHYSICS_DEFAULTS`, `scripts/generate_heterogeneous_assets.py`). |
 | 14 | The example classes the simulator README points to (`simulator/config/node-classes.yaml`): L40S 30 W and W7900 25 W idle per board (`idleWattsPerGpu`) | The emulated profiles' measured `physics.gpu.idleW`: 36.3 W (`nvidia-l40s-4gpu.yaml`) and 10.8 W (`amd-radeon-pro-w7900-4gpu.yaml`), under `simulator/pkg/hwemu/profiles/`, which the generated classes take (`_GPU_PHYSICS`, `scripts/generate_heterogeneous_assets.py`). |
+| 18 | The website's hardware page named FinGraV among the studies behind its telemetry caveats | It gave no reference or link for it, and no source of [Sources](Sources) is FinGraV ([Hardware model limitations](Hardware-Model-Limitations#known-caveats)). |
+| 21 | The `/debug/scoring` example on the website's [Scheduler Extender](https://joulie-k8s.github.io/Joulie/main/docs/architecture/scheduler/) page shows the coefficients `cpuUtilCoeff` 0.8, `gpuUtilCoeffStandard` 0.6 and `gpuUtilCoeffPerformance` 0.9 | `DefaultCoefficients` (`pkg/scheduler/powerest/types.go`) sets 0.7, 0.65 and 0.85 ([Scheduler scoring](Scheduler-Scoring#marginal-power-estimation)) |
 
 ## Fixed in v0.3.0-rc0
 
 [PR #105](https://github.com/joulie-k8s/Joulie/pull/105), released in v0.3.0-rc0, fixed items 1 to 11, 13 and 15 to 17 of this list, and the class idle values of item 14 in `_GPU_PHYSICS`; [the page before that release](https://github.com/joulie-k8s/Joulie/wiki/Audit/c0b12b0c26e0c28e0af66b9fae2aa178533c2880) keeps their text.
+
+## Fixed when the website's pages moved here
+
+Items found when the website's pages moved here, fixed in the text:
+
+- 19: the page said the simulator models "optional quantization when the runtime actually exposes a table" for Intel CPUs. No modelled node quantises its frequency; the scale is continuous (`stepNodeOnce`, `simulator/cmd/simulator/nodephys.go`; [CPU power model](CPU-Power-Model#intel-and-amd-frequency-control)).
+- 20: the page and [CPU power model](CPU-Power-Model#where-the-numbers-come-from) said "five" facts follow the class, variable, catalog, constant precedence, with four in the table. `applyCatalogModelDefaults` (`simulator/cmd/simulator/modelresolve.go`) fills four through `catalogFills`: the CPU socket cap maximum, the analytic peak, and the GPU maximum and minimum per board.
+- 22: the website's CRD and Policy Model page listed `TELEMETRY_GPU_SOURCE`, which no code reads. It is gone from the docs and from this wiki.
+- 23: the website's Energy-Aware Scheduling page gave the trend bonus as up to 10 points either way; `scoreNode` (`cmd/scheduler/main.go`) clamps it to 25 ([Scheduler scoring](Scheduler-Scoring#scoring-formula)).
+- 24: the same page described PUE-weighted scoring and said PSU stress penalizes nodes; `scoreNode` reads neither the estimated PUE nor PSU stress ([Scheduler scoring](Scheduler-Scoring#pue-and-facility-signals)).
+- 25: [PSU efficiency](PSU-Efficiency) said a node's wall power is never read; with `NODE_POWER_SCOPE=host` the controller manager reads the `hw.host.*` metrics ([Digital twin model](Digital-Twin-Model#the-measured-power)).
+- 26: the website's Digital Twin page said PSU stress is 0 by default because both of its inputs come from the facility metrics poller; with `joulie.io/rack` labels the twin sums the estimated node power of the rack without the poller (`cmd/controller-manager/twinstate.go`; [Digital twin model](Digital-Twin-Model#psu-stress)).
 
 ## Measured curves whose tuning differs from a default node
 
@@ -71,6 +85,8 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - `rate_limit_us` replaced by a one-step lag (`schedutilKHz`, `governor.go`).
 - The HWP and `amd-pstate-epp` powersave shape (`hwpPowersaveKHz`, `governor.go`) and `DefaultEPPGain` 1.0, `DefaultEPPCeilingDrop` 0.2 (`governor.go`); the "published full-load benchmarks" of the comment (`governor.go`) are not named.
 - Blackwell mapped like Hopper (`chooseNvidia`, `pkg/governor/nvidia.go`).
+- `physics.cpu.idleGovernorDeltaW` 0 W, `physics.cpu.eppGain` 1.0 and `physics.cpu.eppCeilingDrop` 0.2 in the emulated profiles, and `freqRampMS` 500 ms, which sets how much a demand-driven preset lengthens a burst ([Governor exploration](Governor-Exploration)).
+- The MI300X profile's lowest cap, `minW` 0 W (`simulator/pkg/hwemu/profiles/amd-instinct-mi300x-8gpu.yaml`, marked "assumed:by analogy with amdsmidoc MI300A example").
 - Package idle 40 W of the 2x Xeon 8260 emulated profile (`physics.cpu.idlePkgW`, `simulator/pkg/hwemu/profiles/intel-xeon-2s-rapl.yaml`, marked "assumed:no public package idle figure"); its 165 W peak (`physics.cpu.maxPkgW`) is the ARK TDP [INTEL-8260].
 
 **Workload generation** ([page](Workload-Generation)). Workloads from historical datacentre traces are [#109](https://github.com/joulie-k8s/Joulie/issues/109), [#110](https://github.com/joulie-k8s/Joulie/issues/110) and [#111](https://github.com/joulie-k8s/Joulie/issues/111).
@@ -101,3 +117,10 @@ Grouped by page. In this section `modelresolve.go` and `nodephys.go` are under `
 - Every constant of the parametric cooling models (`AirCooledCRAH`, `HotColdAisle`, `DirectLiquidCooling`, `ImmersionCooling`, `FreeCooling`, `examples/06-cooling-pue/02_apply_cooling_models.py`).
 
 **PSU efficiency** ([page](PSU-Efficiency)): no value of the code; the page holds only program requirements.
+
+**Scheduler scoring** ([page](Scheduler-Scoring))
+
+- The score weights 0.7 (headroom) and 0.15 (cooling stress), the trend scales 6.0 and 2.0, the 500 W/min cluster burst threshold, and the bonus sizes (`scoreNode`, `cmd/scheduler/main.go`).
+- The marginal power coefficients `CPUUtilCoeff` 0.7, `GPUUtilCoeffStandard` 0.65 and `GPUUtilCoeffPerformance` 0.85, and the fallbacks of 3.5 W per core and 350 W (NVIDIA), 400 W (AMD) or 350 W (other) per GPU (`DefaultCoefficients`, `pkg/scheduler/powerest/types.go`).
+
+**Digital twin model** ([page](Digital-Twin-Model)): the reference rack of 50 kW, listed under Cooling and PUE above.

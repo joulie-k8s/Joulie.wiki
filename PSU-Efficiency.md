@@ -1,8 +1,8 @@
 # PSU efficiency
 
-A server's power supply turns wall AC into the DC its components draw, and loses part of it as heat. Joulie does not model PSU losses yet: every power and energy figure of the simulator and the twin is the DC power of the CPUs and GPUs, and the wall power of a node is neither modelled nor read. Ingesting wall power from BMCs, PSUs and PDUs (IPMI, Redfish) is tracked in [joulie-k8s/Joulie#103](https://github.com/joulie-k8s/Joulie/issues/103).
+A server's power supply turns wall AC into the DC its components draw, and loses part of it as heat. Joulie does not model PSU losses yet: every power and energy figure of the simulator and the twin is the DC power of the CPUs and GPUs, and the wall power of a node is not modelled. The controller manager reads a whole-host reading only with `NODE_POWER_SCOPE=host` (`hw.host.energy` and `hw.host.power`, [Telemetry inputs](Telemetry-Inputs)), as a producer reports it. Ingesting wall power from BMCs, PSUs and PDUs (IPMI, Redfish) is tracked in [joulie-k8s/Joulie#103](https://github.com/joulie-k8s/Joulie/issues/103).
 
-This page collects what the 80 PLUS certification requires of a PSU at each load, so that a future PSU model can cite it.
+This page collects what the 80 PLUS certification requires of a PSU at each load, so that a future PSU model can cite it. The twin's PSU stress score is not a PSU model: it is the power of a rack as a fraction of an assumed 50 kW capacity ([Digital twin model](Digital-Twin-Model#psu-stress)).
 
 ## 80 PLUS
 
