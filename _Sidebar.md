@@ -40,5 +40,4 @@ Experiments
 
 Reference
 - [Related work](Related-Work)
-- [Audit](Audit)
 - [Sources](Sources)

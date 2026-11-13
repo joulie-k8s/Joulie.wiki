@@ -24,7 +24,7 @@ A cap bounds the power a CPU package or a GPU may draw; a governor chooses the f
 
 A demand-driven GPU governor raises the clocks for the device's own kernels. Data another device writes into its memory runs no kernel on it, so the governor can leave the data-path clocks low while the copy runs; `sustained` holds them up and keeps idle gating, at some idle power. Whether those clocks bound a transfer depends on the family, which is why no default selects `sustained`.
 
-The 80 % default is provisional: it comes from a simulated sweep whose saving rests on the assumed `clockBeta` and `memoryKneeFrac` of the [GPU clock model](GPU-Power-Model#the-clock-model-of-emulated-nodes) (`simulator/CHANGES.md`, row "The efficient GPU preset defaults to 80 %"), not from a measurement on hardware.
+The 80 % default is provisional: it comes from a simulated sweep whose saving rests on the assumed `clockBeta` and `memoryKneeFrac` of the [GPU clock model](GPU-Power-Model#the-clock-model-of-emulated-nodes) (`simulator/CHANGES.md`, row "The efficient GPU preset defaults to 80 %"), not from a measurement on hardware. Revisiting it with measured data is [#116](https://github.com/joulie-k8s/Joulie/issues/116).
 
 ## CPU: native settings
 
@@ -79,7 +79,7 @@ References marked [LINUX-SRC] or [LINUX-CPUFREQ] were read for this wiki; the ot
 
 Assumptions the file marks itself:
 
-- The sampling interval of `ondemand` and `conservative` is taken as 2000 µs, assuming HZ 1000 and a transition delay under 2 ms (`defaultDBSSamplingUS`, `governor.go`). The documentation says the default "is to add a 50% breathing room to `cpuinfo_transition_latency`" [LINUX-CPUFREQ], which depends on the platform.
+- Two ticks are taken as 2000 µs, assuming HZ 1000 (`dbsMinSamplingUS`, `governor.go`). HZ is set when the kernel is built; the Kconfig default, HZ 250, gives 8000 µs (`kernel/Kconfig.hz:6-8`) [LINUX-SRC]. Without a `sampling_rate` in the profile, `ondemand` and `conservative` sample every max(two ticks, the driver's transition delay), as the kernel does (`cpufreq_governor.c:22, 449-451`; `cpufreq.c:570-583`) [LINUX-SRC]. The delay follows the driver (`cpuGovTransitionDelayUS`, `simulator/pkg/hwemu/profile_governor.go`): 5000 µs on `intel_cpufreq` with HWP and 500 µs without (`intel_pstate.c:43-44`), 1000 µs on `amd-pstate` (`amd-pstate.c:53`), else 1.5 times `cpuinfo_transition_latency`, or 1000 µs when that is 0.
 - `rate_limit_us` of schedutil is not applied; the governor reacting one step late stands in for it (`schedutilKHz` comment, `governor.go`). The documentation gives its default as 1.5 times the driver's transition latency, or 1 ms without one [LINUX-CPUFREQ].
 - **`powersave` with HWP, and on `amd-pstate-epp`, is the hardware's own algorithm, which no vendor publishes.** The model uses an assumed shape (`hwpPowersaveKHz`, `governor.go`):
 
@@ -102,7 +102,10 @@ The CPU governor facts of the emulated profiles, all assumed, with the range exp
 |---|---|---|
 | `physics.cpu.idleGovernorDeltaW` | 0 W | 0 to 5 % of idle |
 | `physics.cpu.eppGain` | 1.0 | 0.5 to 2 |
-| `physics.cpu.eppCeilingDrop` | 0.2 | 0 to 0.25 | That profile's 165 W peak per package is the ARK TDP (`physics.cpu.maxPkgW`, `simulator/pkg/hwemu/profiles/intel-xeon-2s-rapl.yaml`) [INTEL-8260]; its 40 W idle is marked assumed in the profile (`physics.cpu.idlePkgW`).
+| `physics.cpu.eppCeilingDrop` | 0.2 | 0 to 0.25 |
+| `physics.cpu.freqRampMS` | 500 ms | 5 to 500 ms |
+
+The 2x Xeon 8260 profile's 165 W peak per package is the ARK TDP (`physics.cpu.maxPkgW`, `simulator/pkg/hwemu/profiles/intel-xeon-2s-rapl.yaml`) [INTEL-8260]; its 40 W idle is marked assumed in the profile (`physics.cpu.idlePkgW`).
 
 ## GPU: native settings
 
@@ -140,6 +143,8 @@ NVIDIA documents `-lgc` as "Supported on Volta+. Requires root", and for `-lmc`:
 The kernel documentation: under `auto` "the driver will attempt to dynamically select the optimal power profile"; under `low` and `high` "the clocks are forced to the lowest power state" and to "the highest power state"; the `profile_*` levels disable clock and power gating, and `profile_peak` sets all clocks to their highest levels; `pp_od_clk_voltage` on Vega20 and newer takes `s 0|1 <MHz>` and a `c` to commit [LINUX-AMDGPU]. The documentation does not list `perf_determinism`; the MI300X restriction comes from the driver source, `set_performance_level` of `smu_v13_0_6_ppt.c` (Linux v6.17, lines 1958-2011, quoted in `sources.smuv1306`, `simulator/pkg/hwemu/profiles/amd-instinct-mi300x-8gpu.yaml`).
 
 The `efficient` ceiling is a whole number of MHz, never below the lowest sclk level. A write the driver refuses (`EINVAL`, `EOPNOTSUPP` or `EBUSY`) is reported `unsupported`, and one without the privilege (`EACCES`, `EPERM` or `EROFS`) `refused`.
+
+The emulated MI300X takes caps down to 0 W (`gpus.limits.minW`, `simulator/pkg/hwemu/profiles/amd-instinct-mi300x-8gpu.yaml`), the minimum power limit its driver reports (`smu_v13_0_6_get_power_limit`, `smu_v13_0_6_ppt.c`, Linux v6.17) [LINUX-AMDGPU-SRC]; the catalog's 400 W minimum is the lowest cap a study saw enforced ([Hardware catalog](Hardware-Catalog#gpus)).
 
 **Intel**: no GPU governor.
 

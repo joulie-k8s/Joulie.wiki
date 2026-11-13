@@ -35,16 +35,15 @@ The simulator is Joulie's test bed for its behaviour: caps applied, placement, p
 | [Benchmark experiments](Benchmark-Experiments) | What experiments 01 to 04 ran, why their setup is what it is, and the longer reading of their results |
 | [Governor exploration](Governor-Exploration) | The questions, acceptance rule, method and full results of experiment 05, governor presets as an energy dimension |
 | [Related work](Related-Work) | The research lines Joulie's energy-aware scheduling builds on, and what it combines from them |
-| [Audit](Audit) | Values without an official source and places where the code or the docs disagree with a source |
 | [Sources](Sources) | Every source cited, with its link and what was read |
 
 ## Conventions
 
-- **Sources.** A key in square brackets, such as [SPEC-01203], is listed on [Sources](Sources). Every number cites an official source (vendor datasheet, specification or tuning guide, a SPEC result, a paper) or says that it is assumed and where the code sets it. Preprints are marked as such.
+- **Sources.** A key in square brackets, such as [SPEC-01203], is listed on [Sources](Sources). Every number cites an official source (vendor datasheet, specification or tuning guide, a SPEC result, a paper) or says that it is assumed, a design choice or a fit, and where the code sets it. Preprints are marked as such.
 - **Code references.** This wiki describes the model of Joulie's `main`, first released in v0.3.0-rc0. A reference names the symbol (function, constant or YAML key) and its file relative to the Joulie repository, with no line number, so it stays true when lines move.
 - **Changes to the model.** `simulator/CHANGES.md` in the repository lists every change since v0.2.3 that moved the simulator's numbers and by how much. A page here that describes a model also names the rows of that file that touched it.
 - **Plain prose and tables**, no marketing, no em or en dashes.
 
 ## Keeping it up to date
 
-The wiki is a separate repository, so it cannot change in the pull request that changes the code. After a merge that changes a modelled value, the wiki page that describes the value is updated (the value, its symbol and file, its source, or its line on [Audit](Audit) when it has none). Closing an Audit item means citing a source for the value or changing the value to what a source says.
+The wiki is a separate repository, so it cannot change in the pull request that changes the code. After a merge that changes a modelled value, the wiki page that describes the value is updated: the value, its symbol and file, and its source, or the mark that it is assumed, a design choice or a fit.

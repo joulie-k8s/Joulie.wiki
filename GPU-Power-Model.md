@@ -17,10 +17,12 @@ Set in `defaultBaseModelFromEnv` (`modelresolve.go`), with the catalog filling t
 | Idle power per board | `SIM_GPU_IDLE_WATTS_PER_GPU`, `gpu.idleWattsPerGpu` | 30 W | assumed |
 | Compute exponent | `SIM_GPU_COMPUTE_GAMMA` | 1.0 | assumed |
 | Memory epsilon | `SIM_GPU_MEMORY_EPSILON` | 0.2 | assumed |
-| Memory exponent | `SIM_GPU_MEMORY_GAMMA` | 1.2; the model's own fallback is 1.1 (`CappedBoardGPUModel.ThroughputMultiplier`, `model.go`) | assumed |
+| Memory exponent | `SIM_GPU_MEMORY_GAMMA` | 1.2 | assumed |
 | Cap settling time constant | `SIM_GPU_CAP_APPLY_TAU_MS` | 150 ms; 350 ms for an MI300X when unset (`stepNodeOnce`, `nodephys.go`) | see [Cap settling](#cap-settling) |
-| Telemetry averaging window | `SIM_GPU_TELEMETRY_WINDOW_MS` | 1000 ms | NVML, see [Telemetry](#telemetry) |
+| Telemetry averaging window | `SIM_GPU_TELEMETRY_WINDOW_MS`, `gpu.telemetryWindowMs` | catalog `powerWindowMs`, else 1000 ms | NVML; the MI300X's driver; see [Telemetry](#telemetry) |
 | Ambient, thermal time constant, watts per degree | `SIM_GPU_AMBIENT_TEMP_C`, `SIM_GPU_THERMAL_TAU_MS`, `SIM_GPU_WATTS_PER_DELTA_C` | 24 °C, 2500 ms, 12 W/°C | assumed |
+
+A model whose `computeGamma`, `memoryEpsilon` or `memoryGamma` is 0 takes the same three defaults (`DefaultGPUComputeGamma`, `DefaultGPUMemoryEpsilon`, `DefaultGPUMemoryGamma`, `model.go`).
 
 The former `gpu.powerModel` parameters (`alphaUtil`, `betaCap`) are removed: no equation read them.
 
@@ -50,7 +52,7 @@ S       = (w_c x compute + w_m x memory) x (1 - thermalThrottle)
 
 So a cap above what the work draws costs nothing, and memory-bound work loses less than compute-bound work at the same cap. That qualitative behaviour matches published clock sweeps: on an AMD MI250X of Frontier, a compute-oriented benchmark ran 112.8 % of its baseline time at 1500 MHz and 231.0 % at 700 MHz, while a memory-bandwidth benchmark stayed between 98.9 % and 99.7 % (Karimi et al., Table III(a)) [KARIMI-2024]. That table is a frequency cap, not a power cap, and no source in the repository fits the exponents of this model to it; every number in the formulas above (1.02, 0.35, 0.30, 0.80, 0.10, 0.60) is assumed.
 
-The node's GPU utilisation is spread over its boards, not averaged: `ceil(u_avg x n)` boards run at the utilisation that gives the average and the rest idle (`gpuDevicePowers`, `nodephys.go`). Every board of a node gets the same cap.
+The node's GPU utilisation is spread over its boards, not averaged: `ceil(u_avg x n)` boards run at the utilisation that gives the average and the rest idle (`gpuDevicePowers`, `nodephys.go`), a modelling choice. Every board of a node gets the same cap.
 
 ## Per-family parameters
 
@@ -63,13 +65,13 @@ The node's GPU utilisation is spread over its boards, not averaged: `ceil(u_avg 
 | NVIDIA L40S | 36.3 | 1.20 | 0.01 | 1.10 |
 | AMD Instinct MI300X | 120 | 0.62 | 0.20 | 1.10 |
 | AMD Radeon PRO W7900 | 10.8 | 1.00 | 0.20 | 1.10 |
-| any other product | 30 | 1.0 | 0.20 | 1.10 |
+| any other product | 30 | 1.0 | 0.20 | 1.2 |
 
 `idleWattsPerGpu` is the idle draw measured on real nodes (the table below), except the MI300X's 120 W, which no measurement or document gives.
 
-The experiments' installers load these classes (`GENERATED_CLASSES` in `03_install_components.sh`), and every run fails its gate when a GPU node's model in the simulator differs from its class (`class_failures`, `04_run_one.py`). Before v0.3.0 the installers of experiments 02 and 03 loaded `experiments/kwok-cluster/manifests/10-node-classes.yaml`, the H100 NVL row alone, and every other family ran on the simulator defaults ([Audit before v0.3.0-rc0](https://github.com/joulie-k8s/Joulie/wiki/Audit/c0b12b0c26e0c28e0af66b9fae2aa178533c2880), item 16).
+The experiments' installers load these classes (`GENERATED_CLASSES` in `03_install_components.sh`), and every run fails its gate when a GPU node's model in the simulator differs from its class (`class_failures`, `04_run_one.py`). Before v0.3.0 the installers of experiments 02 and 03 loaded `experiments/kwok-cluster/manifests/10-node-classes.yaml`, the H100 NVL row alone, and every other family ran on the simulator defaults ([PR #105](https://github.com/joulie-k8s/Joulie/pull/105)).
 
-`computeGamma` is fitted to published throughput of one system at two or more power limits: per point `ln(throughput ratio) / ln(cap / reference power)`, over points a least-squares fit through the origin in log space. A family without such data takes the generator's defaults (`_GPU_PHYSICS_DEFAULTS`, the last row), as a product missing from `_GPU_PHYSICS` does; for `memoryGamma` they differ from the simulator's fallback for a GPU with no class, 1.2 ([Audit](Audit), row 12). The model divides the cap by the power the job draws uncapped; the fits divide it by the board maximum or by the measured uncapped draw, which agree for work that draws the board maximum. Checked on 2026-10-27 by one research pass per family and a second that downloaded every source again and recomputed every fit.
+`computeGamma` is fitted to published throughput of one system at two or more power limits: per point `ln(throughput ratio) / ln(cap / reference power)`, over points a least-squares fit through the origin in log space. A family without such data takes the generator's defaults (`_GPU_PHYSICS_DEFAULTS`, the last row), as a product missing from `_GPU_PHYSICS` does; they are the simulator's assumed defaults above. The model divides the cap by the power the job draws uncapped; the fits divide it by the board maximum or by the measured uncapped draw, which agree for work that draws the board maximum. Checked on 2026-10-27 by one research pass per family and a second that downloaded every source again and recomputed every fit.
 
 | Product | Value | Data | Caps covered |
 |---|---|---|---|
@@ -79,7 +81,7 @@ The experiments' installers load these classes (`GENERATED_CLASSES` in `03_insta
 | MI300X | 0.62 over 12 points; ResNet-50 0.78, ViT-L/16 0.74, LLaMA3-8B pre-training 0.35 | Tables 3 and 4 [MAYR-2026]. Against each workload's own uncapped draw only ViT fits the model's form (0.81) | 400 to 700 W of 750 W |
 | Radeon PRO W7900 | 1.0, the generator's default | No published throughput under a power limit for any RDNA3 GPU | none |
 
-`memoryEpsilon`: published memory-bound work draws 0.44 to 0.48 of the board maximum uncapped (STREAM Triad at 332 to 334 W on a 700 W H100, Fig. 4a [UJENIYA-2026]; LLM decode, Fig. 8b [SPLITWISE-2024]), so caps of half the maximum and above do not slow it: Triad keeps 2.18 TB/s at every cap from 300 to 700 W [UJENIYA-2026], and L40 BabelStream Triad keeps 608 GB/s from 100 to 300 W, Fig. 5b [AFZAL-2025]. The model draws more for memory-bound work (`memoryCurve` in `CappedBoardGPUModel.naturalPower`: 0.65 of the dynamic range at full utilization), so a 70 % cap binds on it a little; 0.01 keeps that from slowing it, since 0 reads as unset (the 0.2 fallback of `ThroughputMultiplier`). Below a job's own draw the sources disagree: Triad keeps 0.995 at 0.6 of its draw, LLM decode at maximum batch keeps 0.63 at 0.62 (Fig. 9b [SPLITWISE-2024]); no experiment caps that low. No AMD family has data: the generator's defaults, 0.20 and 1.10. `memoryGamma` has no source.
+`memoryEpsilon`: published memory-bound work draws 0.44 to 0.48 of the board maximum uncapped (STREAM Triad at 332 to 334 W on a 700 W H100, Fig. 4a [UJENIYA-2026]; LLM decode, Fig. 8b [SPLITWISE-2024]), so caps of half the maximum and above do not slow it: Triad keeps 2.18 TB/s at every cap from 300 to 700 W [UJENIYA-2026], and L40 BabelStream Triad keeps 608 GB/s from 100 to 300 W, Fig. 5b [AFZAL-2025]. The model draws more for memory-bound work (`memoryCurve` in `CappedBoardGPUModel.naturalPower`: 0.65 of the dynamic range at full utilization), so a 70 % cap binds on it a little; 0.01 keeps that from slowing it, since 0 reads as unset (the 0.2 fallback of `ThroughputMultiplier`). Below a job's own draw the sources disagree: Triad keeps 0.995 at 0.6 of its draw, LLM decode at maximum batch keeps 0.63 at 0.62 (Fig. 9b [SPLITWISE-2024]); no experiment caps that low. No AMD family has data: they take the default `memoryEpsilon`, 0.20. `memoryGamma` has no source: 0.90 on the H100s and 1.10 on the other families are assumed.
 
 Before v0.3.0 the classes had earlier values (1.50, 1.40, 1.20, 0.85, 1.10 and `memoryEpsilon` 0.15 to 0.30), and the generator's comment named sources for them, which say:
 
@@ -114,7 +116,7 @@ A requested cap reaches the board through a first-order lag, one clamped Euler s
 
 ## Telemetry
 
-The exported GPU power is a first-order average with time constant `SIM_GPU_TELEMETRY_WINDOW_MS`, 1000 ms by default (`stepNodeOnce`, `nodephys.go`). NVML's `nvmlDeviceGetPowerUsage` returns power averaged over a one-second window on Ampere and newer GPUs except GA100, and instantaneous power on older ones [NVML]. The same 1 s window is applied to AMD and Intel boards, which is assumed.
+The exported GPU power is a first-order average with time constant `SIM_GPU_TELEMETRY_WINDOW_MS` (`stepNodeOnce`, `nodephys.go`); unset, the catalog's `powerWindowMs` gives it, else 1000 ms. NVML's `nvmlDeviceGetPowerUsage` returns power averaged over a one-second window on Ampere and newer GPUs except GA100, and instantaneous power on older ones [NVML]. The MI300X's driver reports the current socket power and no average (`power1_input`, `amdgpu_pm.c`; `smu_v13_0_6_ppt.c`, Linux v6.17) [LINUX-AMDGPU-SRC] [AMDSMI-POWER], so its catalog entry has 0 and its emulated profile 1 ms, the shortest window the model takes (`physics.gpu.telemetryWindowMS`, `amd-instinct-mi300x-8gpu.yaml`). The 1 s window on the W7900 and the Intel boards is assumed: no vendor publishes theirs.
 
 ## Temperature
 

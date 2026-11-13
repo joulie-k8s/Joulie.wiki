@@ -50,7 +50,7 @@ Experiments 01 to 03 measure the cluster after its ramp-up and before its drain.
 2. **Shift**: every later job keeps its offset less 1500 s.
 3. **Window** (`workload.arrival_window_sec`, 900 s): jobs submitted after `prefill + window` are dropped; the run lasts the window and stops before the cluster drains.
 4. **Measurement** from `run.measure_from_sec` (120 s) to the end of the window.
-5. **GPU utilisation scale** (`gpu_util_scale`, 1.45 in 02 and 03): each GPU job's `gpuUtilization` is multiplied, at most 1, "since the generated GPU jobs use about half the GPUs they request" (`experiments/README.md`).
+5. **GPU utilisation scale** (`gpu_util_scale`, 1.45 in 02 and 03): each GPU job's `gpuUtilization` is multiplied, at most 1, "since the generated GPU jobs use about half the GPUs they request" (`experiments/README.md`); a sizing choice.
 
 Prefill assumes no queueing during the virtual 1500 s, so jobs longer than the prefill make the backlog creep during the window; each report lists it. The utilisation each experiment runs at comes from `experiments/kwok-cluster/size_load.py` and the gates of `04_run_one.py`, described in `experiments/README.md`, "Sizing the load".
 

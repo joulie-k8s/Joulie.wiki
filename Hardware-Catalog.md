@@ -6,7 +6,7 @@ Code references name the symbol first (function, constant or YAML key), then its
 
 `HARDWARE_CATALOG_PATH` (or `SIM_HARDWARE_CATALOG_PATH` for the simulator) names a file that replaces the embedded copy. The experiments read the embedded copy too, so a model their inventories name needs an entry, with an alias for each spelling the simulator sees (the raw name and its label-safe form); otherwise the node falls back to the generic model ([Hardware model limitations](Hardware-Model-Limitations#hardware-not-in-the-catalog)).
 
-How the simulator uses these values is on [CPU power model](CPU-Power-Model) and [GPU power model](GPU-Power-Model). Values the code holds without a source are collected on [Audit](Audit).
+How the simulator uses these values is on [CPU power model](CPU-Power-Model) and [GPU power model](GPU-Power-Model). A value with no official source is marked assumed where it appears.
 
 ## Provenance labels
 
@@ -19,7 +19,7 @@ Each entry carries a `provenance` string. The labels in use:
 | `official` | vendor figures only |
 | `official+runtime+literature` | GPU: vendor maximum; the minimum comes from a runtime setting or a paper, as the comment on each entry says |
 
-A `proxyFrom` entry gets no curve in the simulator. A proxy model type exists (`ProxyCurveCPUModel`, `simulator/pkg/phys/model.go`) but nothing outside its tests builds one; the simulator copies `proxyFrom.family` into a telemetry label only (`applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go`; `cpuProxyFrom`, `simulator/cmd/simulator/main.go`). Such a CPU runs the analytic model with a peak of sockets x TDP ([CPU power model](CPU-Power-Model#analytic-model)). `XEON_GEN5_GENERIC`, the proxy family of the Xeon Gold 6530, is not an entry of the catalog.
+A `proxyFrom` entry gets no curve in the simulator. A proxy model type exists (`ProxyCurveCPUModel`, `simulator/pkg/phys/model.go`) but nothing outside its tests builds one; the simulator copies `proxyFrom.family` into a telemetry label only (`applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go`; `cpuProxyFrom`, `simulator/cmd/simulator/main.go`). Such a CPU runs the analytic model with a peak of sockets x TDP, an assumption ([CPU power model](CPU-Power-Model#analytic-model)). `XEON_GEN5_GENERIC`, the proxy family of the Xeon Gold 6530, is not an entry of the catalog.
 
 ## CPUs
 
@@ -106,6 +106,7 @@ Notes:
 
 - The comment above `NVIDIA_H100_NVL.official.minBoardPowerW` (`hardware.yaml`) says no minimum is published for the NVL and borrows the 200 W of the H100 PCIe brief. The NVL brief itself, PB-11773-001_v01 (March 2024), publishes a 200 W minimum in Table 1, so the value is right and the comment's reason is not.
 - A node with an Intel GPU and no `minBoardPowerW` gets a minimum cap of half the maximum in the simulator (`applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go`): 75, 150 and 300 W. No source gives these; they are assumed. The agent on a real Intel node reads no minimum either: Level Zero Sysman reports the minimum limit as unknown (`sources.l0sysman`, `simulator/pkg/hwemu/profiles/intel-flex-170-4gpu.yaml`).
+- `powerWindowMs` is the window the driver averages the reported board power over. Only the MI300X sets it, to 0: its driver reports the current socket power (`power1_input`, "instantaneous power", `amdgpu_pm.c`) and no average (`smu_v13_0_6_ppt.c`, Linux v6.17) [LINUX-AMDGPU-SRC], as AMD SMI documents for MI300 and later [AMDSMI-POWER]. No window is published for the other AMD and Intel boards.
 - On a real node the driver reports its own range, which can differ from the catalog: the emulated profiles record an `nvidia-smi -q` capture of an H100 80GB HBM3 (driver 590.48.01) with a minimum power limit of 200 W (`sources.smih100`, `simulator/pkg/hwemu/profiles/nvidia-h100-sxm-4gpu.yaml`), and one of an L40S (driver 595.80) with 100 W (`sources.smil40s`, `simulator/pkg/hwemu/profiles/nvidia-l40s-4gpu.yaml`). These are third-party captures, not vendor documents, so the catalog keeps its values; the agent always prefers the range the node reports.
 
 ## Who reads the catalog
@@ -116,6 +117,6 @@ Notes:
 | Controller manager | CPU cap clamp per node: sockets x TDP down to 0.55 x that | `computeAbsoluteCPUCap`, `cmd/controller-manager/main.go` |
 | Controller manager (twin) | per-socket CPU cap range for the capped budget (`SocketCapRangeW`) when the node reports none; 5 W per core when the CPU is not in the catalog either | `enrichHardwareFromCatalog`, `cmd/controller-manager/twinstate.go` |
 | Controller manager | GPU cap range when the node reports none: the NodeTwin's GPU cap range starts at `minBoardPowerW`, and a percent cap turned into watts is raised to it | `minBoardPowerW`, `maxBoardPowerW` |
-| Simulator | GPU maximum and minimum per board, CPU socket cap maximum, analytic peak sockets x TDP, `node2S` curve; in standalone mode, the full CPU cap range of a CPU-only node with no profile (`NodeCPUCapRangeW`, `simulator/cmd/simulator/standalone.go`) | `applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go` |
+| Simulator | GPU maximum and minimum per board, GPU power window, CPU socket cap maximum, analytic peak sockets x TDP, `node2S` curve; in standalone mode, the full CPU cap range of a CPU-only node with no profile (`NodeCPUCapRangeW`, `simulator/cmd/simulator/standalone.go`) | `applyCatalogModelDefaults`, `simulator/cmd/simulator/modelresolve.go` |
 
 The precedence in the simulator is: node class key, then environment variable, then catalog, then built-in constant ([CPU power model](CPU-Power-Model#where-the-numbers-come-from)).

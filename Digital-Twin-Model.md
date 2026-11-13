@@ -104,7 +104,7 @@ psuStress = clamp(rackPower / 50000 x 100, 0, 100)
 |---|---|
 | `rackTotalPowerW` | the power of the node's rack: the facility's rack power input (`FACILITY_RACK_POWER_QUERY`, keyed by the `joulie.io/rack` value) when it reads that rack, else the sum of the estimated power of every node with the same `joulie.io/rack` label. Set only when rack topology is available |
 | `clusterTotalPowerW` | fallback: the total cluster IT power from the facility metrics poller, used when no rack total is known |
-| `50000` W | the reference rack capacity, `referenceRackCapacityW` in `computePSUStress`; **assumed**, with no source. A real deployment would take it from per-rack facility data |
+| `50000` W | the reference rack capacity, `referenceRackCapacityW` in `computePSUStress`; **assumed**, with no source; for scale, a 2024 survey puts the average typical rack at 8 kW [UPTIME-2024]. A real deployment would take it from per-rack facility data |
 
 When neither power figure is available the score is 0. The cluster IT power comes from the facility metrics poller, which is disabled by default, so PSU stress is 0 on a default install without rack labels. Without rack topology every node reports the same cluster-wide score, on purpose: a PDU brownout affects every node behind it, not only the one drawing the most. Example: a rack drawing 30 kW scores 30000 / 50000 x 100 = 60.
 

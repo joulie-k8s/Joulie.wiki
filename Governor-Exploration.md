@@ -45,7 +45,7 @@ The bursts are 30 of 50 ms every second at full load, timed to 1 ms; under `perf
 
 With boost left on, a demand-driven preset saves at most 0.6 % over `performance` up to 70 % load and costs up to 4.5 % at 10 %: at low loads it holds a lower frequency, the job runs longer, and the node's other power runs longer with it (race to idle). At full load the preferences of the EPP drivers pay, 7 to 11 % at 2 to 3 % more time. Turning boost off is what saves energy, 16 to 32 % from 30 % load up, at 8 to 22 % more time.
 
-Under bursts the demand-driven presets save 9 to 13 % energy and lengthen every burst, because each burst starts at a low frequency that ramps up over `freqRampMS`. Over ramps of 5 to 500 ms (Q5), `balanced` and `efficiency` lengthen a compute-bound burst by 18 to 112 % and an I/O-bound one by 4 to 12 %, medians over profiles. The profiles assume 500 ms, the slow end: the kernel's schedutil recomputes its target at most every `rate_limit_us`, by default 1.5 times the driver's transition latency or 1 ms, and ondemand samples about every 2 ms [LINUX-CPUFREQ]; the delay of the load signal a governor follows is not modelled. Idle power is the same under every preset because `idleGovernorDeltaW` is 0 in every profile (assumed).
+Under bursts the demand-driven presets save 9 to 13 % energy and lengthen every burst, because each burst starts at a low frequency that ramps up over `freqRampMS`. Over ramps of 5 to 500 ms (Q5), `balanced` and `efficiency` lengthen a compute-bound burst by 18 to 112 % and an I/O-bound one by 4 to 12 %, medians over profiles. The profiles assume 500 ms, the slow end: the kernel's schedutil recomputes its target at most every `rate_limit_us`, by default 1.5 times the driver's transition latency or 1 ms, and ondemand samples every 2 ms or more, by the kernel's tick rate and the driver ([Governors](Governors#cpu-how-emulated-nodes-run-a-governor)) [LINUX-CPUFREQ]; the delay of the load signal a governor follows is not modelled. Idle power is the same under every preset because `idleGovernorDeltaW` is 0 in every profile (assumed).
 
 ### E-G2: GPU presets (Q2)
 
@@ -104,7 +104,6 @@ Arm `all` (`GOVERNOR_CONTROL=all`, `GOVERNOR_WRITES=true`) on a fresh simulated 
 | receiver gate (off, neutral fractions) | whether `sustained` speeds up peer copies into an idle GPU | a peer copy into an idle receiver under `auto` and `sustained`, per family |
 | `idleGovernorDeltaW`, `eppGain`, `eppCeilingDrop` | the CPU idle and partial-load trade-off | energy of each CPU governor at steady loads, per driver |
 | `freqRampMS` (500 ms) | how much a demand-driven preset lengthens a burst | the latency of a short compute-bound burst under each governor, per driver |
-| the MI300X's lowest cap (`minW` 0 W, by analogy with an MI300A) | whether a cap below the real floor is refused | `amd-smi static --limit` on an MI300X |
 | class intensities, the job model | the size of every slowdown | traces of real jobs |
 
-The measurements behind `dataPathHoldW`, `gatingOffIdleW`, the receiver gate and `idleGovernorDeltaW` run on a real node, one command each, with the scripts in `experiments/05-governor-exploration/hardware/`. These values are also on [Audit](Audit).
+The measurements behind `dataPathHoldW`, `gatingOffIdleW`, the receiver gate and `idleGovernorDeltaW` run on a real node, one command each, with the scripts in `experiments/05-governor-exploration/hardware/`.

@@ -52,8 +52,10 @@ The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) 
 | LINUX-AMD-PSTATE | Linux kernel documentation, "amd-pstate CPU Performance Scaling Driver", <https://docs.kernel.org/admin-guide/pm/amd-pstate.html> | 2026-10-27 |
 | LINUX-POWERCAP | Linux kernel documentation, "Power Capping Framework", <https://docs.kernel.org/power/powercap/powercap.html> | 2026-10-27 |
 | LINUX-AMDGPU | Linux kernel documentation, amdgpu "GPU Power/Thermal Controls and Monitoring", <https://docs.kernel.org/gpu/amdgpu/thermal.html> | 2026-10-27 |
-| LINUX-SRC | Linux v6.12 source: `drivers/cpufreq/cpufreq_ondemand.c`, `drivers/cpufreq/cpufreq_conservative.c`, `include/linux/sched/cpufreq.h`, <https://github.com/torvalds/linux/tree/v6.12> | 2026-10-27, the lines cited on [Governors](Governors) |
+| LINUX-SRC | Linux v6.12 source: `drivers/cpufreq/cpufreq_ondemand.c`, `drivers/cpufreq/cpufreq_conservative.c`, `drivers/cpufreq/cpufreq_governor.c`, `drivers/cpufreq/cpufreq.c`, `drivers/cpufreq/intel_pstate.c`, `drivers/cpufreq/amd-pstate.c`, `include/linux/sched/cpufreq.h`, `kernel/Kconfig.hz`, <https://github.com/torvalds/linux/tree/v6.12> | 2026-10-27 and 2026-11-13, the lines cited on [Governors](Governors) |
 | LINUX-RAPL-SRC | Linux v6.12 `drivers/powercap/intel_rapl_common.c`, <https://github.com/torvalds/linux/blob/v6.12/drivers/powercap/intel_rapl_common.c> | 2026-10-27, lines 33-95 |
+| LINUX-AMDGPU-SRC | Linux v6.17 source: `drivers/gpu/drm/amd/pm/amdgpu_pm.c`, `drivers/gpu/drm/amd/pm/swsmu/smu13/smu_v13_0_6_ppt.c` (the MI300 series), <https://github.com/torvalds/linux/tree/v6.17> | 2026-11-13: `amdgpu_pm.c:3246` (`power1_input`, "instantaneous power"); `smu_v13_0_6_ppt.c:1696-1700` and `1734-1736` (current socket power, no average sensor), `1743-1774` (minimum power limit 0) |
+| AMDSMI-POWER | AMD SMI library 7.2.0, `amdsmi_power_info_t`, <https://rocm.docs.amd.com/projects/amdsmi/en/docs-7.2.0/doxygen/docBin/html/structamdsmi__power__info__t.html> | 2026-11-13: `current_socket_power` "Current socket power in W, Mi 300+ Series cards"; `average_socket_power` for Navi and MI200 and earlier |
 
 ## Papers
 
@@ -61,10 +63,11 @@ The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) 
 |---|---|---|
 | PHILLY-ATC19 | Myeongjae Jeon, Shivaram Venkataraman, Amar Phanishayee, Junjie Qian, Wencong Xiao, Fan Yang. "Analysis of Large-Scale Multi-Tenant GPU Clusters for DNN Training Workloads", USENIX ATC 2019, <https://www.usenix.org/system/files/atc19-jeon.pdf> | 2026-10-27, Table 3 |
 | HELIOS-SC21 | Qinghao Hu, Peng Sun, Shengen Yan, Yonggang Wen, Tianwei Zhang. "Characterization and Prediction of Deep Learning Workloads in Large-Scale GPU Datacenters", SC 2021, author copy <https://tianweiz07.github.io/Papers/21-sc.pdf> | 2026-10-27: median GPU job time, daily submission pattern |
-| PATEL-2024 | Pratyush Patel, Esha Choukse, Chaojie Zhang, Íñigo Goiri, Brijesh Warrier, Nithish Mahalingam, Ricardo Bianchini. "Characterizing Power Management Opportunities for LLMs in the Cloud", ASPLOS 2024, <https://www.microsoft.com/en-us/research/wp-content/uploads/2024/03/GPU_Power_ASPLOS_24.pdf> | 2026-10-27, to check a claim of the code ([Audit before v0.3.0-rc0](https://github.com/joulie-k8s/Joulie/wiki/Audit/c0b12b0c26e0c28e0af66b9fae2aa178533c2880) item 5) |
+| PATEL-2024 | Pratyush Patel, Esha Choukse, Chaojie Zhang, Íñigo Goiri, Brijesh Warrier, Nithish Mahalingam, Ricardo Bianchini. "Characterizing Power Management Opportunities for LLMs in the Cloud", ASPLOS 2024, <https://www.microsoft.com/en-us/research/wp-content/uploads/2024/03/GPU_Power_ASPLOS_24.pdf> | 2026-10-27, to check a claim of the generator's comment ([GPU power model](GPU-Power-Model#per-family-parameters)) |
 | KARIMI-2024 | Ahmad Maroof Karimi, Matthias Maiterth, Woong Shin, Naw Safrin Sattar, Hao Lu, Feiyi Wang. "Exploring the Frontiers of Energy Efficiency using Power Management at System Scale", arXiv 2408.01552, 2024, **preprint**, <https://arxiv.org/abs/2408.01552> | 2026-10-27, Table III(a) |
 | MAYR-2026 | Martin Mayr, Sebastian Wind, Lukas Schröder, Mohammadmoein Moradi, Georg Hager, Harald Köstler, Gerhard Wellein. "AI Application Benchmarking: Power-Aware Performance Analysis for Vision and Language Models", arXiv 2603.16164v2, 2026, **preprint**, <https://arxiv.org/abs/2603.16164v2> | 2026-10-27: sections 3.3 and 6; Tables 3 and 4 (MI300X and H100 throughput at power limits) |
 | JIANG-2026 | Yiwei Jiang, Sangeeta Chowdhary, Nathaniel Morris, Rutwik Jain, Srilatha Manne, Sam Bayliss (AMD Research). "Power Aware Dynamic Reallocation For Inference", arXiv 2601.12241, 2026, **preprint**, <https://arxiv.org/abs/2601.12241> | 2026-10-27, section 2.2 |
+| FINGRAV-2024 | Varsha Singhania, Shaizeen Aga, Mohamed Assem Ibrahim. "FinGraV: Methodology for Fine-Grain GPU Power Visibility and Insights", arXiv 2412.12426v2 (v1 December 2024, v2 March 2025), **preprint**, <https://arxiv.org/abs/2412.12426v2> | 2026-11-13: sections III, IV-A and VI (MI300X power logger, sampling windows) |
 
 ## Measurements under power limits
 
@@ -88,6 +91,7 @@ The [Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008) 
 | LBL-BUILDINGS | Lawrence Berkeley National Laboratory, Modelica Buildings Library v12.1.0, `Buildings.Applications.DataCenters.DXCooled.Examples`, <https://simulationresearch.lbl.gov/modelica/releases/v12.1.0/help/Buildings_Applications_DataCenters_DXCooled_Examples.html> | 2026-10-27 |
 | 80PLUS-PROGRAM | CLEAResult, 80 PLUS program details, <https://www.clearesult.com/80plus/program-details> | 2026-10-27 |
 | 80PLUS-RATINGS | CLEAResult, "What do the different PSU (power supply units) ratings mean?", <https://www.clearesult.com/80plus/80plus-psu-ratings-explained> | 2026-10-27, the requirement grids |
+| UPTIME-2024 | Uptime Institute, "Uptime Institute Global Data Center Survey 2024", UII Keynote Report 146M, July 2024, <https://datacenter.uptimeinstitute.com/rs/711-RIA-145/images/2024.GlobalDataCenterSurvey.Report.pdf> | 2026-11-13: industry average PUE 1.56 (Figure 2); average typical rack density 8 kW |
 
 ## Related work, not yet read
 
@@ -132,4 +136,4 @@ The website's hardware pages listed these references, numbered R1 to R29. A refe
 | R28 | Vladimir Ostapenco, Laurent Lefevre, Anne-Cecile Orgerie, Benjamin Fichel. "Exploring RAPL as a Power Capping Leverage for Power-Constrained Infrastructures", ICA3PP 2024, <https://perso.ens-lyon.fr/laurent.lefevre/pdf/ICA3PP2024_Ostapenco_Lefevre.pdf> | |
 | R29 | Dan Zhao, Siddharth Samsi, Joseph McDonald, Baolin Li, David Bestor, Michael Jones, Devesh Tiwari, Vijay Gadepally. "Sustainable Supercomputing for AI: GPU Power Capping at HPC Scale", arXiv 2402.18593, 2024, **preprint**, <https://arxiv.org/abs/2402.18593> | |
 
-The website's hardware page also named FinGraV, a device-level GPU power measurement study, without a reference or a link ([Audit](Audit)). The website gave the MI300X minimum cap's study as arXiv 2603.16164v1; this wiki read v2 (MAYR-2026).
+The website gave the MI300X minimum cap's study as arXiv 2603.16164v1; this wiki read v2 (MAYR-2026).

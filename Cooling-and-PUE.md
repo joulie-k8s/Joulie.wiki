@@ -56,7 +56,7 @@ The scheduler extender reads the score: `(100 - coolingStress) x 0.15` is one te
 estimatedPUE = 1.05 + coolingStress / 100 x 0.35
 ```
 
-so 1.05 at zero stress and 1.40 at full stress; the reference node at cooling stress 55.6 reports 1.05 + 0.556 x 0.35 = 1.24. **Both bounds are assumed**: the code comment calls 1.05 "best-case datacenter overhead" and 1.40 "stressed cooling, high overhead" without a source. The value restates the cooling stress on a PUE scale; it is not a measurement, and the scheduler does not read it.
+so 1.05 at zero stress and 1.40 at full stress; the reference node at cooling stress 55.6 reports 1.05 + 0.556 x 0.35 = 1.24. **Both bounds are assumed**: the code comment calls 1.05 "best-case datacenter overhead" and 1.40 "stressed cooling, high overhead" without a source. For scale, the industry's average annual PUE in 2024 was 1.56, a survey average rather than a bound [UPTIME-2024]. The value restates the cooling stress on a PUE scale; it is not a measurement, and the scheduler does not read it.
 
 ## The simulated facility
 

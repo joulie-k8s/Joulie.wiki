@@ -2,7 +2,7 @@
 
 `workloadgen` (`simulator/cmd/workloadgen/main.go`) writes synthetic traces of AI cluster workloads: JSON Lines with one `type=workload` record per logical workload and one `type=job` record per pod. This page gives every distribution it samples, its parameters, and which of them a published study supports. The generator is a prior shaped by studies of production GPU clusters, not a fit to any trace. Code references name the symbol first, then its file (see [Home](Home) for which code); `main.go` is `simulator/cmd/workloadgen/main.go` throughout.
 
-A converter from historical datacentre traces ([#110](https://github.com/joulie-k8s/Joulie/issues/110)) would replace these assumed distributions with measured workloads.
+Ingesting historical datacentre metrics ([#109](https://github.com/joulie-k8s/Joulie/issues/109)), converting real job history into replay input ([#110](https://github.com/joulie-k8s/Joulie/issues/110)) and replaying a real period ([#111](https://github.com/joulie-k8s/Joulie/issues/111)) would replace these assumed distributions with measured workloads.
 
 ## Which traces the experiments use
 
@@ -52,7 +52,7 @@ Inter-arrival times are exponential with mean `--mean-inter-arrival-sec` divided
 - **Dip**: on a day drawn with `--dip-day-probability` (0.30), one hour among 3, 4, 5, 19, 20, 21 is scaled by `--dip-multiplier` (0.08) (`isDipHour`, `main.go`), as during a maintenance window.
 - `--time-scale` maps trace seconds onto the simulated hour of day.
 
-Source: the Helios study of SenseTime's GPU clusters (Hu et al., SC'21) reports that in all its clusters the hourly GPU job submissions follow one daily pattern: "the number drops to the lowest point at night (sleep), and experiences a slight drop around 12pm (lunch) and 6pm (dinner)" [HELIOS-SC21]. The table reproduces that shape (the night trough, the dip at 12). **The values of the table, the burst and dip probabilities, multipliers and hours are assumed**; no study gives them.
+Source: the Helios study of SenseTime's GPU clusters (Hu et al., SC'21) reports that in all its clusters the hourly GPU job submissions follow one daily pattern: "the number drops to the lowest point at night (sleep), and experiences a slight drop around 12pm (lunch) and 6pm (dinner)" [HELIOS-SC21]. The table reproduces that shape (the night trough, the dip at 12). **The values of the table, the 0.05 floor, the burst and dip probabilities, multipliers and hours, and `--burst-mean-jobs` are assumed**; no study gives them.
 
 ## Families and classes
 
@@ -138,7 +138,7 @@ Requests, lognormal and clamped (`sampleCPUPerGPU`, `main.go`; `sampleMemoryPerG
 - CPU-only pods: `cpu_preprocess` median 16 (4 to 64), `cpu_analytics` 32 (8 to 128).
 - Memory: 2 GiB plus a per-GPU share with median 4 to 14 GiB by family.
 
-All assumed. A GPU pod requests `nvidia.com/gpu`, or `amd.com/gpu` for the share `--amd-gpu-ratio` of GPU workloads (`pickGPUResourceName`, `main.go`).
+The pod layout, the trial counts and these requests are all assumed. A GPU pod requests `nvidia.com/gpu`, or `amd.com/gpu` for the share `--amd-gpu-ratio` of GPU workloads (`pickGPUResourceName`, `main.go`).
 
 ## Work units
 
@@ -158,11 +158,11 @@ Two v3 flags fit a trace into a run of fixed length; both default to 0, which ke
 
 `--peer-transfer-intensity` (v3, default 0) writes `workloadProfile.peerTransferIntensity` on every job with two or more GPUs: the share of its GPU time spent copying between its GPUs ([Simulator time and work](Simulator-Time-and-Work#peer-transfers)).
 
-**v2** (the experiments): `cpuUnits = duration x cpuRequest x max(0.10, cpuUtil) x --cpu-work-rate-per-core x roleShare`, and the same for GPUs (`appendWorker` in `buildPodsForWorkload`, `main.go`), where the role share splits the work of a multi-pod workload (0.25 for a launcher, 0.9 / workers for each worker, ...). A v2 job therefore runs for less than its `durationSec` in proportion to its utilisation; the experiments then rescale all work with `work_scale`. In diurnal mode v2 work also uses `--base-speed-per-core` (default 2.0 there) and `--work-scale`.
+**v2** (the experiments): `cpuUnits = duration x cpuRequest x max(0.10, cpuUtil) x --cpu-work-rate-per-core x roleShare`, and the same for GPUs (`appendWorker` in `buildPodsForWorkload`, `main.go`), where the role share splits the work of a multi-pod workload (0.25 for a launcher, 0.9 / workers for each worker, ...; assumed). A v2 job therefore runs for less than its `durationSec` in proportion to its utilisation; the experiments then rescale all work with `work_scale`. In diurnal mode v2 work also uses `--base-speed-per-core` (default 2.0 there) and `--work-scale`.
 
 ## Diurnal mode
 
-`--mode diurnal` (`diurnalRecords`, `main.go`, and its comment) samples single-pod jobs on a cosine day and night rate, trough at 4 AM and peak at 4 PM, peaking at `--diurnal-peak-rate` jobs per simulated minute over `--sim-hours`, with a 10 % chance of a burst of `--diurnal-burst-min` to `--diurnal-burst-max` jobs. The jobs are CPU jobs, GPU training (1 to 8 GPUs) and GPU inference (1 or 2 GPUs). Assumed; it matches the script of experiment 04 (experiment 04's `experiments/04-scoring-formula-validation/sim_24h_pue.py`), not a study.
+`--mode diurnal` (`diurnalRecords`, `main.go`, and its comment) samples single-pod jobs on a cosine day and night rate, trough at 4 AM and peak at 4 PM, peaking at `--diurnal-peak-rate` jobs per simulated minute over `--sim-hours`, with a 10 % chance of a burst of `--diurnal-burst-min` to `--diurnal-burst-max` jobs. The jobs are CPU jobs, GPU training (1 to 8 GPUs) and GPU inference (1 or 2 GPUs). Every parameter of this mode is assumed; it matches the script of experiment 04 (`experiments/04-scoring-formula-validation/sim_24h_pue.py`), not a study.
 
 ## Not modelled
 

@@ -1,6 +1,6 @@
 # CPU power model
 
-How the simulator turns a node's CPU utilisation, frequency and cap into package power and job speed, for a modelled node (standalone mode, and Kubernetes mode outside emulate mode). Emulated nodes run the governor physics of [Governors](Governors) on top of the same power functions. Each value says where the code sets it and what source supports it; a value with no source says so, and is listed on [Audit](Audit).
+How the simulator turns a node's CPU utilisation, frequency and cap into package power and job speed, for a modelled node (standalone mode, and Kubernetes mode outside emulate mode). Emulated nodes run the governor physics of [Governors](Governors) on top of the same power functions. Each value says where the code sets it and what source supports it; a value with no source says so.
 
 Measuring caps on real nodes ([#106](https://github.com/joulie-k8s/Joulie/issues/106)) and node power against utilization ([#108](https://github.com/joulie-k8s/Joulie/issues/108)) would replace these assumptions with measurements.
 
@@ -8,7 +8,7 @@ Code references name the symbol first, then its file (see [Home](Home) for which
 
 ## Where the numbers come from
 
-Four facts follow a fixed precedence: node class key, else environment variable, else the catalog entry the node matches, else a built-in constant, and a value of 0 or less counts as unset (`applyCatalogModelDefaults` and `catalogFills`, `modelresolve.go`):
+Five facts follow a fixed precedence: node class key, else environment variable, else the catalog entry the node matches, else a built-in constant (`applyCatalogModelDefaults`, `modelresolve.go`). For the first four a value of 0 or less counts as unset (`catalogFills`); a window of 0 is an instantaneous reading:
 
 | Fact (class key) | Variable | From the catalog | Constant |
 |---|---|---|---|
@@ -16,6 +16,7 @@ Four facts follow a fixed precedence: node class key, else environment variable,
 | GPU minimum cap per board (`gpu.minCapWattsPerGpu`) | `SIM_GPU_MIN_CAP_WATTS_PER_GPU` | `minBoardPowerW`, else half the maximum | 80 W |
 | CPU socket cap maximum (`cpuSocketCapMaxW`) | `SIM_CPU_SOCKET_CAP_MAX_W` | `tdpW` | 400 W |
 | Peak CPU power of the analytic model (`pMaxW`) | `SIM_P_MAX_W` | sockets x `tdpW`, for a CPU without a measured curve | 420 W |
+| GPU telemetry window (`gpu.telemetryWindowMs`) | `SIM_GPU_TELEMETRY_WINDOW_MS` | `powerWindowMs`, where the entry has one | 1000 ms |
 
 A GPU minimum above a maximum set by a class or a variable is lowered to that maximum, with a warning (`capMinAtMax` and `orderCapRanges`, `modelresolve.go`). The agent reads the catalog's CPU socket range itself (`hwinv.CPUOfficialSpec.SocketCapRangeW`, `pkg/hwinv/catalog.go`), so a pool agent capping a simulated node over HTTP asks for caps inside the range the node is modelled with; a class or a variable that changes the range is not seen by the agent. A curve from a node class is used as given; a catalog `node2S` curve is scaled by sockets/2 on another socket count ([Hardware catalog](Hardware-Catalog#measured-node-curves-specpower_ssj2008)).
 
@@ -60,7 +61,7 @@ SPECpower gives power against load at full frequency, not at reduced frequency, 
 - **Assumptions.** `g` carries across hardware: ARCHER2's idle nodes draw "around 50% of power of a fully loaded compute node" [JACKSON-2023], against 17 % on the 9655 curve, so a frequency cut saves a smaller share of power there and its `g` leans higher than the 9655's would. The rows are Zen 2 and Cascade Lake; no clean pair exists for Zen 4, Zen 5 or recent Xeons. The cap binds on the curve's whole-server power, where a real package limit leaves the rest of the server out.
 - **Consequence.** Every value in the band gives each of experiment 01's workload types a mean `g` below 1, so a CPU cap saving energy per job on average is an input of the model, not a finding of the experiments. Single jobs can exceed 1 at the low end: at `betaFreq` 0.86 the most compute-bound `cpu_analytics` jobs reach about 1.1.
 
-Before v0.3.0, power was the curve at `100 x util x S(f, class)`: every watt a cap saved came out of delivered throughput, and on the EPYC 9655 at experiment 01's cap `g` was 1.4 to 2.0 for every class ([Audit before v0.3.0-rc0](https://github.com/joulie-k8s/Joulie/wiki/Audit/c0b12b0c26e0c28e0af66b9fae2aa178533c2880), item 17).
+Before v0.3.0, power was the curve at `100 x util x S(f, class)`: every watt a cap saved came out of delivered throughput, and on the EPYC 9655 at experiment 01's cap `g` was 1.4 to 2.0 for every class ([PR #105](https://github.com/joulie-k8s/Joulie/pull/105)).
 
 ## Analytic model
 
@@ -106,7 +107,7 @@ The kernel defines the lowest non-linear performance level as "the lowest perfor
 
 Each physics substep (`stepNodeOnce`, `nodephys.go`) runs, in order, the frequency ramp, the CPU cap lag, the GPU cap lag ([GPU power model](GPU-Power-Model#cap-settling)), the CPU power with the frequency solved down to the cap, the CPU temperature, the GPU power and temperature, the telemetry averages and the energy. The CPU steps:
 
-1. **Frequency ramp** toward `1 - throttlePct/100`, a first-order lag with time constant `SIM_DVFS_RAMP_MS`, never below the minimum scale `fMin / fMax` (1200 / 3200 = 0.375 by default, 0.35 if either is unset; `stepNodeOnce`, `nodephys.go`; `minFreqScale`, `nodephys.go`).
+1. **Frequency ramp** toward `1 - throttlePct/100`, a first-order lag with time constant `SIM_DVFS_RAMP_MS`, never below the minimum scale `fMin / fMax` (1200 / 3200 = 0.375 by default, 0.35, assumed, if either is unset; `stepNodeOnce`, `nodephys.go`; `minFreqScale`, `nodephys.go`).
 2. **Cap lag**: the applied cap moves toward the requested cap with time constant `SIM_CPU_CAP_APPLY_TAU_MS` (`stepNodeOnce`, `nodephys.go`). The node cap is spread evenly over the sockets, each at most the socket cap maximum (`stepNodeOnce`, `nodephys.go`).
 3. **Cap solve** (`cpuPower`, `nodephys.go`): if the natural power at the current frequency exceeds the cap, the frequency is lowered to the scale that meets it, in closed form on the analytic model (`solveFreqScaleForCap`, `simulator/pkg/phys/cpu.go`), by 22 bisection steps on a curve (`SolveFreqScaleForCap`, `simulator/pkg/phys/cpu.go`). The node is marked cap-saturated when even the minimum scale draws more than the cap.
 4. The reported power is `min(P, max(cap + headroom, P at the minimum scale))`: a cap below what the CPU draws at its lowest frequency cannot pull it lower, so a saturated node reports and books what it draws there (`cpuPower`, `nodephys.go`). With the analytic defaults (80 W idle, 420 W maximum, minimum frequency ratio 1200/3200), utilization 1 under a 100 W cap reports 170.5 W, not 105 W. A measured curve floors the same way, at its own power at the minimum frequency.
@@ -140,7 +141,7 @@ So the low end of the cTDP range would be the wrong floor (it was, until the cha
 
 Worked example, 2x AMD EPYC 9654 (TDP 360 W): the range is 2 x 198 = 396 W to 720 W; a 60 % cap is 432 W and a 95 % cap 684 W. The SPECpower curve of this node peaks at 817 W [SPEC-01203], above the 720 W top of the range: a 100 % cap binds near full load.
 
-For a CPU missing from the catalog, the twin sets the per-socket maximum to 5 W per core (`enrichHardwareFromCatalog`), an assumed figure ([Audit](Audit)).
+For a CPU missing from the catalog, the twin sets the per-socket maximum to 5 W per core (`enrichHardwareFromCatalog`), an assumed figure.
 
 A cap below `SIM_RAPL_CAP_MIN_W` (`cpuCapFloorW`, `nodephys.go`), 0 by default since no vendor publishes a minimum, is refused with an error; a cap the CPU cannot reach holds it at its lowest-frequency power.
 
